@@ -26,8 +26,22 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      # Same native SDK provisioning as android-build.yml. The third-party
+      # setup-android@v3 action is broken: Google removed the deprecated
+      # 'tools' package from its default install list and sdkmanager exits 1.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then SDKM="$(command -v sdkmanager || true)"; fi
+          if [ -z "${SDKM:-}" ] || [ ! -x "$SDKM" ]; then
+            echo "::error::sdkmanager not found on this runner"
+            exit 1
+          fi
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" --install "platform-tools" "platforms;android-36"
+          echo "sdkmanager ready: $SDKM"
 
       - name: Build debug APK
         working-directory: android-tv
