@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">D6 Remote</string>
+    <string name="app_tagline">Android TV Stick remote</string>
+
+    <string name="notification_channel">D6 Remote</string>
+    <string name="notification_channel_description">Keeps the D6 remote connection alive.</string>
+
+    <string name="accessibility_label">D6 Remote Control</string>
+    <string name="accessibility_summary">Lets the D6 Remote app send D-pad, Back and Home commands to the TV.</string>
+    <string name="accessibility_description">Required for remote navigation. The service performs global actions only and does not read screen content.</string>
+
+    <string name="status_idle">Stopped</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_waiting">Waiting for pairing</string>
+    <string name="status_connected">Paired and connected</string>
+    <string name="status_reconnecting">Reconnecting…</string>
+    <string name="status_error">Error: %1$s</string>
+    <string name="status_idle_detail">Service stopped.</string>
+    <string name="pairing_detail">Pair this D6 from the web remote.</string>
+    <string name="relay_url_missing">Set the relay URL below.</string>
+
+    <string name="pairing_title">Pairing</string>
+    <string name="pairing_code_label">Pairing code</string>
+    <string name="pairing_hint">Open the web remote on your phone and enter this code. It expires in 5 minutes.</string>
+    <string name="pairing_paired_hint">This D6 is paired. Keep the app open on the TV; it reconnects automatically.</string>
+    <string name="pairing_idle_hint">Waiting for a relay connection.</string>
+    <string name="pairing_expires">Code expires in %1$s</string>
+
+    <string name="volume_title">Volume</string>
+    <string name="volume_level">%1$d%% (%2$d/%3$d)</string>
+    <string name="volume_muted_level">%1$d%% (%2$d/%3$d) · muted</string>
+
+    <string name="device_title">Device</string>
+    <string name="device_info">Model: %1$s\nAndroid: %2$s (API %3$d)\nApp: %4$s\nDevice ID: %5$s</string>
+
+    <string name="accessibility_title">Accessibility service</string>
+    <string name="accessibility_enabled">Enabled. D-pad, Back and Home commands are available.</string>
+    <string name="accessibility_disabled">Not enabled. Navigation commands will fail until you turn on D6 Remote Control in Accessibility settings.</string>
+    <string name="button_accessibility">Open accessibility settings</string>
+
+    <string name="overlay_title">Background app launches</string>
+    <string name="overlay_enabled">Granted. Apps can be launched while this app is in the background.</string>
+    <string name="overlay_disabled">Not granted. App launches may be blocked while this app is in the background. Navigation still works if the accessibility service is enabled.</string>
+    <string name="button_overlay">Open overlay settings</string>
+    <string name="overlay_unavailable">Overlay settings are not available on this device.</string>
+
+    <string name="relay_title">Relay server</string>
+    <string name="relay_url_label">Relay WebSocket URL</string>
+    <string name="relay_hint">Use the wss:// address of your deployment. The web remote is served from the same host.</string>
+    <string name="web_url_label">Web remote</string>
+    <string name="web_url_missing">Set the relay URL first.</string>
+    <string name="button_save_url">Save and reconnect</string>
+    <string name="button_reconnect">Reconnect</string>
+    <string name="button_new_code">New code</string>
+    <string name="button_reset">Reset pairing</string>
+
+    <string name="last_communication">Last successful communication: %1$s</string>
+    <string name="never">Never</string>
+    <string name="just_now">just now</string>
+
+    <string name="reset_dialog_title">Reset pairing?</string>
+    <string name="reset_dialog_message">This removes the device token and creates a new device identity. You will need to pair the web remote again with a new code.</string>
+    <string name="reset">Reset</string>
+    <string name="cancel">Cancel</string>
+    <string name="invalid_url">Enter a ws:// or wss:// URL.</string>
+    <string name="url_saved">Relay URL saved. Reconnecting…</string>
+    <string name="service_unavailable">The remote service is still starting. Try again.</string>
+</resources>

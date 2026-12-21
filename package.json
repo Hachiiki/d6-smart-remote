@@ -1,0 +1,20 @@
+{
+  "name": "d6-smart-remote",
+  "version": "1.0.0",
+  "private": true,
+  "description": "D6 Android TV Stick remote control: Android TV app, Next.js remote, and authenticated WebSocket relay",
+  "workspaces": [
+    "web",
+    "shared/protocol"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=web",
+    "build": "npm run build --workspace=web",
+    "start": "npm run start --workspace=web",
+    "test": "npm run test --workspace=web",
+    "typecheck": "npm run typecheck --workspace=web"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

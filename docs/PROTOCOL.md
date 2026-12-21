@@ -1,0 +1,111 @@
+# Wire protocol, version 1
+
+The single source of truth is [`shared/protocol/src/index.ts`](../shared/protocol/src/index.ts),
+which both the web relay and the tests import. The Android app mirrors the same
+definitions in `android-tv/app/src/main/java/com/d6/remote/Protocol.kt`.
+
+## Envelope
+
+Every WebSocket frame is JSON:
+
+```json
+{ "v": 1, "type": "COMMAND", "id": "cmd_1234", "payload": { } }
+```
+
+- `v` — protocol version, always `1`. Anything else: `UNSUPPORTED_VERSION`.
+- `type` — one of the message types below; unknown types: `UNKNOWN_TYPE`.
+- `id` — optional correlation id, `[A-Za-z0-9._:-]{1,64}`. Required for
+  `COMMAND` and `COMMAND_RESULT`.
+- `payload` — optional object, validated per message type.
+
+The protocol is **closed**: unknown types, unknown actions, and unknown payload
+fields are rejected (not ignored), so a paired browser cannot probe
+undocumented device behaviour.
+
+## Transport endpoints
+
+| Endpoint | Consumer | Auth |
+| --- | --- | --- |
+| `POST /api/pair` | browser | pairing code from the TV (JSON `{ "code": "123456" }`) |
+| `GET /api/session` | browser | `d6_client` cookie — which device am I paired with |
+| `POST /api/logout` | browser | `d6_client` cookie — forget this browser |
+| `GET /api/health` | monitoring | none — always `{ "status": "ok" }` |
+| `WS /ws/device` | D6 app | first frame must be `PAIR_REQUEST` or `HELLO` (within 10 s) |
+| `WS /ws/client` | browser | valid `d6_client` cookie at upgrade time |
+
+## Message types
+
+| Type | Direction | Payload |
+| --- | --- | --- |
+| `PAIR_REQUEST` | device → relay | `{ deviceId, deviceName, appVersion, protocolVersion }` |
+| `PAIR_PENDING` | relay → device | `{ code, expiresAt }` — the code to show on the TV |
+| `PAIRED` | relay → device | `{ deviceToken, expiresAt }` |
+| `HELLO` | device → relay | `{ deviceId, deviceName, appVersion, protocolVersion, deviceToken }` — reconnect with an existing token |
+| `WELCOME` | relay → device | `{ serverTime }` — authenticated, connection accepted |
+| `COMMAND` | relay → device | `{ action, payload? }` (correlated by `id`) |
+| `COMMAND_RESULT` | device → relay | `{ success, message, code?, data? }` (same `id`) |
+| `STATE` | device → relay | `{ volume, connection, timestamp }` — pushed state updates |
+| `HEARTBEAT` | both ways | `{ ts }` every ~20 s |
+| `HEARTBEAT_ACK` | both ways | `{ ts }` |
+| `DEVICE_STATUS` | relay → browser | `{ online, deviceId, deviceName?, lastSeen? }` |
+| `ERROR` | relay → device/browser | `{ code, message, fatal? }` |
+
+## Commands (browser → device)
+
+| Action | Payload | Notes |
+| --- | --- | --- |
+| `VOLUME_UP`, `VOLUME_DOWN` | – | one step on media (music) stream |
+| `SET_VOLUME` | `{ percent: 0..100 }` | integer only |
+| `MUTE`, `UNMUTE`, `GET_VOLUME` | – | |
+| `NAV_UP/DOWN/LEFT/RIGHT/OK/BACK/HOME` | – | D-pad via `AccessibilityService` |
+| `GET_APPS` | – | leanback/launcher apps with icons (base64 WebP) |
+| `LAUNCH_APP` | `{ packageName }` | verifies the launch; honest failure codes |
+| `GET_STATE` | – | volume + connection + device info snapshot |
+| `WAKE` | – | screen/CPU wake via wake lock |
+| `SLEEP`, `POWER_OFF` | – | **always fail** with `SLEEP_REQUIRES_SYSTEM` / `POWER_OFF_REQUIRES_SYSTEM` — a normal APK cannot do these |
+
+`COMMAND_RESULT.data` carries per-command extras: `GET_VOLUME`/`SET_VOLUME`
+etc. return `{ volume: { level, max, percent, muted } }`; `GET_APPS` returns
+`{ apps: [{ packageName, label, icon? }] }`; `GET_STATE` returns
+`{ volume, connection, device, timestamp }`.
+
+## Result and error codes
+
+Device-side result codes (in `COMMAND_RESULT.code`):
+
+`ACCESSIBILITY_NOT_ENABLED`, `ACTION_FAILED`, `APP_NOT_FOUND`,
+`LAUNCH_NOT_CONFIRMED`, `PERMISSION_DENIED`, `POWER_OFF_REQUIRES_SYSTEM`,
+`SLEEP_REQUIRES_SYSTEM`, `UNSUPPORTED`, `VOLUME_UNAVAILABLE`
+
+Relay error codes (in `ERROR.code` and HTTP error bodies):
+
+`AUTH_TIMEOUT`, `AUTH_FAILED`, `ALREADY_AUTHENTICATED`, `NOT_AUTHENTICATED`,
+`NOT_PAIRED`, `DEVICE_ALREADY_CONNECTED`, `DEVICE_OFFLINE`, `DUPLICATE_ID`,
+`TIMEOUT`, `ORIGIN_DENIED`, `NOT_FOUND`, `UNEXPECTED_TYPE`
+
+Protocol validation codes: `BAD_JSON`, `BAD_ENVELOPE`, `BAD_PAYLOAD`,
+`UNKNOWN_TYPE`, `UNKNOWN_ACTION`, `UNSUPPORTED_VERSION`.
+
+## Timing and limits
+
+| Thing | Value |
+| --- | --- |
+| Command timeout | 8 s (relay gives up and fails the browser's pending command with `TIMEOUT`) |
+| Device auth window | 10 s after socket open (`AUTH_TIMEOUT`) |
+| Heartbeat | every 20 s; client drops after 45 s without ack |
+| Pairing code TTL | 5 minutes, one code per device at a time |
+| Pairing attempts | 10 / minute / IP, 200 / minute globally |
+| Device token | 365 days; stored in the Android Keystore |
+| Browser (client) cookie | HttpOnly, `SameSite=Strict`, 90-day signed token |
+| Max frame payload | 2 MB |
+
+## Auth model
+
+- Tokens are HMAC-signed claims `{ sub, kind: 'device'|'client', epoch, iat, exp }`.
+  The relay is stateless — no database; verifying a token is one HMAC check.
+- The **epoch** is a random id minted at each pairing. When a device re-pairs,
+  the epoch rotates and every `client` token from the old epoch stops working.
+- The browser never sees its token — it lives in the HttpOnly cookie. The
+  device token is delivered once, over TLS, at pairing time.
+- The browser only ever talks to the relay; it cannot open a socket to the TV,
+  and the TV never accepts inbound connections.

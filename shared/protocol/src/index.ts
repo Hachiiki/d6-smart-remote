@@ -1,0 +1,526 @@
+/**
+ * D6 Smart Remote wire protocol, version 1.
+ *
+ * Every WebSocket frame is a JSON envelope:
+ *   { "v": 1, "type": "COMMAND", "id": "cmd_123", "payload": { ... } }
+ *
+ * The protocol is deliberately small and closed: unknown types, actions, or
+ * payload fields are rejected instead of silently ignored. That keeps a paired
+ * browser from being able to probe undocumented device behaviour.
+ */
+
+export const PROTOCOL_VERSION = 1 as const;
+export const PAIRING_CODE_LENGTH = 6;
+export const COMMAND_TIMEOUT_MS = 8_000;
+
+export const DEVICE_TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60;
+export const CLIENT_TOKEN_TTL_SECONDS = 90 * 24 * 60 * 60;
+
+export const ACTIONS = [
+  'VOLUME_UP',
+  'VOLUME_DOWN',
+  'SET_VOLUME',
+  'MUTE',
+  'UNMUTE',
+  'GET_VOLUME',
+  'NAV_UP',
+  'NAV_DOWN',
+  'NAV_LEFT',
+  'NAV_RIGHT',
+  'NAV_OK',
+  'NAV_BACK',
+  'NAV_HOME',
+  'GET_APPS',
+  'LAUNCH_APP',
+  'GET_STATE',
+  'WAKE',
+  'SLEEP',
+  'POWER_OFF',
+] as const;
+
+export type ActionType = (typeof ACTIONS)[number];
+
+export const MESSAGE_TYPES = [
+  // device -> relay
+  'HELLO',
+  'PAIR_REQUEST',
+  'COMMAND_RESULT',
+  'STATE',
+  'HEARTBEAT',
+  // relay -> device
+  'PAIR_PENDING',
+  'PAIRED',
+  'WELCOME',
+  'COMMAND',
+  'HEARTBEAT_ACK',
+  'ERROR',
+  // relay -> browser
+  'DEVICE_STATUS',
+] as const;
+
+export type MessageType = (typeof MESSAGE_TYPES)[number];
+
+export interface Envelope<T = Record<string, unknown>> {
+  v: number;
+  type: MessageType;
+  id?: string;
+  payload?: T;
+}
+
+export interface PairRequestPayload {
+  deviceId: string;
+  deviceName: string;
+  appVersion: string;
+  protocolVersion: number;
+}
+
+export interface HelloPayload {
+  deviceId: string;
+  deviceName: string;
+  appVersion: string;
+  protocolVersion: number;
+  deviceToken: string;
+}
+
+export interface PairPendingPayload {
+  code: string;
+  expiresAt: number;
+}
+
+export interface PairedPayload {
+  deviceToken: string;
+  expiresAt: number;
+}
+
+export interface WelcomePayload {
+  serverTime: number;
+}
+
+export interface CommandPayload {
+  action: ActionType;
+  payload?: Record<string, unknown>;
+}
+
+export interface CommandResultPayload {
+  success: boolean;
+  message: string;
+  code?: string;
+  data?: Record<string, unknown>;
+}
+
+export interface VolumeState {
+  level: number;
+  max: number;
+  percent: number;
+  muted: boolean;
+}
+
+export interface DeviceInfo {
+  model: string;
+  manufacturer?: string | null;
+  androidVersion: string;
+  sdkInt: number;
+  appVersion: string;
+  protocolVersion: number;
+  deviceId: string;
+  connectionState: string;
+  lastCommunicationAt?: number | null;
+}
+
+export interface StatePayload {
+  volume: VolumeState;
+  connection: {
+    state: string;
+    lastCommunicationAt?: number | null;
+  };
+  timestamp: number;
+}
+
+export interface GetStateData extends StatePayload {
+  device: DeviceInfo;
+}
+
+export interface AppInfo {
+  packageName: string;
+  label: string;
+  icon?: string;
+}
+
+export interface AppsData {
+  apps: AppInfo[];
+}
+
+export interface DeviceStatusPayload {
+  online: boolean;
+  deviceId: string;
+  deviceName?: string;
+  lastSeen?: number | null;
+}
+
+export interface ErrorPayload {
+  code: string;
+  message: string;
+  fatal?: boolean;
+}
+
+export interface HeartbeatPayload {
+  ts: number;
+}
+
+export interface HeartbeatAckPayload {
+  ts: number;
+}
+
+export interface TokenClaims {
+  sub: string;
+  kind: 'device' | 'client';
+  epoch: string;
+  name?: string;
+  iat: number;
+  exp: number;
+}
+
+export class ProtocolError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'ProtocolError';
+    this.code = code;
+  }
+}
+
+const ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
+const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const PACKAGE_PATTERN = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
+const ACTION_SET = new Set<string>(ACTIONS);
+const MESSAGE_TYPE_SET = new Set<string>(MESSAGE_TYPES);
+
+const NO_PAYLOAD_ACTIONS = new Set<string>([
+  'VOLUME_UP',
+  'VOLUME_DOWN',
+  'MUTE',
+  'UNMUTE',
+  'GET_VOLUME',
+  'NAV_UP',
+  'NAV_DOWN',
+  'NAV_LEFT',
+  'NAV_RIGHT',
+  'NAV_OK',
+  'NAV_BACK',
+  'NAV_HOME',
+  'GET_APPS',
+  'GET_STATE',
+  'WAKE',
+  'SLEEP',
+  'POWER_OFF',
+]);
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && Number.isFinite(value);
+}
+
+function assertOnlyKeys(
+  value: Record<string, unknown>,
+  allowed: readonly string[],
+  context: string,
+): void {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) {
+      throw new ProtocolError('BAD_PAYLOAD', `Unexpected field "${key}" in ${context}`);
+    }
+  }
+}
+
+function requireString(
+  value: unknown,
+  field: string,
+  min: number,
+  max: number,
+): string {
+  if (typeof value !== 'string') {
+    throw new ProtocolError('BAD_PAYLOAD', `${field} must be a string`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length < min || trimmed.length > max) {
+    throw new ProtocolError('BAD_PAYLOAD', `${field} must be ${min}-${max} characters`);
+  }
+  // Reject control characters, including newlines, in identifiers and labels.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: protocol validation
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
+    throw new ProtocolError('BAD_PAYLOAD', `${field} contains control characters`);
+  }
+  return trimmed;
+}
+
+export function isKnownAction(value: unknown): value is ActionType {
+  return typeof value === 'string' && ACTION_SET.has(value);
+}
+
+export function parseEnvelope(raw: string): Envelope {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new ProtocolError('BAD_JSON', 'Message is not valid JSON');
+  }
+
+  if (!isRecord(value)) {
+    throw new ProtocolError('BAD_ENVELOPE', 'Envelope must be a JSON object');
+  }
+  if (value.v !== PROTOCOL_VERSION) {
+    throw new ProtocolError(
+      'UNSUPPORTED_VERSION',
+      `Unsupported protocol version ${String(value.v)}; expected ${PROTOCOL_VERSION}`,
+    );
+  }
+  if (typeof value.type !== 'string' || !MESSAGE_TYPE_SET.has(value.type)) {
+    throw new ProtocolError('UNKNOWN_TYPE', 'Unknown message type');
+  }
+  if (value.id !== undefined) {
+    if (typeof value.id !== 'string' || !ID_PATTERN.test(value.id)) {
+      throw new ProtocolError('BAD_ENVELOPE', 'Invalid message id');
+    }
+  }
+  if (value.payload !== undefined && !isRecord(value.payload)) {
+    throw new ProtocolError('BAD_ENVELOPE', 'payload must be a JSON object');
+  }
+
+  return {
+    v: PROTOCOL_VERSION,
+    type: value.type as MessageType,
+    id: value.id as string | undefined,
+    payload: value.payload as Record<string, unknown> | undefined,
+  };
+}
+
+export function serializeEnvelope(
+  type: MessageType,
+  payload?: Record<string, unknown>,
+  id?: string,
+): string {
+  const envelope: Envelope = { v: PROTOCOL_VERSION, type };
+  if (id !== undefined) envelope.id = id;
+  if (payload !== undefined) envelope.payload = payload;
+  return JSON.stringify(envelope);
+}
+
+export function assertPairRequestPayload(payload: unknown): PairRequestPayload {
+  if (!isRecord(payload)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'PAIR_REQUEST payload must be an object');
+  }
+  assertOnlyKeys(
+    payload,
+    ['deviceId', 'deviceName', 'appVersion', 'protocolVersion'],
+    'PAIR_REQUEST',
+  );
+  const deviceId = requireString(payload.deviceId, 'deviceId', 8, 64);
+  if (!DEVICE_ID_PATTERN.test(deviceId)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'deviceId has an invalid format');
+  }
+  if (payload.protocolVersion !== PROTOCOL_VERSION) {
+    throw new ProtocolError('UNSUPPORTED_VERSION', 'Unsupported protocolVersion');
+  }
+  return {
+    deviceId,
+    deviceName: requireString(payload.deviceName, 'deviceName', 1, 64),
+    appVersion: requireString(payload.appVersion, 'appVersion', 1, 32),
+    protocolVersion: PROTOCOL_VERSION,
+  };
+}
+
+export function assertHelloPayload(payload: unknown): HelloPayload {
+  if (!isRecord(payload)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'HELLO payload must be an object');
+  }
+  assertOnlyKeys(
+    payload,
+    ['deviceId', 'deviceName', 'appVersion', 'protocolVersion', 'deviceToken'],
+    'HELLO',
+  );
+  const deviceId = requireString(payload.deviceId, 'deviceId', 8, 64);
+  if (!DEVICE_ID_PATTERN.test(deviceId)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'deviceId has an invalid format');
+  }
+  if (payload.protocolVersion !== PROTOCOL_VERSION) {
+    throw new ProtocolError('UNSUPPORTED_VERSION', 'Unsupported protocolVersion');
+  }
+  return {
+    deviceId,
+    deviceName: requireString(payload.deviceName, 'deviceName', 1, 64),
+    appVersion: requireString(payload.appVersion, 'appVersion', 1, 32),
+    protocolVersion: PROTOCOL_VERSION,
+    deviceToken: requireString(payload.deviceToken, 'deviceToken', 1, 4096),
+  };
+}
+
+export function assertCommandPayload(payload: unknown): CommandPayload {
+  if (!isRecord(payload)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'COMMAND payload must be an object');
+  }
+  assertOnlyKeys(payload, ['action', 'payload'], 'COMMAND');
+  if (!isKnownAction(payload.action)) {
+    throw new ProtocolError('UNKNOWN_ACTION', 'Unknown action');
+  }
+  const action = payload.action;
+  let commandPayload: Record<string, unknown> | undefined;
+  if (payload.payload !== undefined) {
+    if (!isRecord(payload.payload)) {
+      throw new ProtocolError('BAD_PAYLOAD', 'command payload must be an object');
+    }
+    commandPayload = validateActionPayload(action, payload.payload);
+  } else if (!NO_PAYLOAD_ACTIONS.has(action)) {
+    throw new ProtocolError('BAD_PAYLOAD', `${action} requires a payload`);
+  }
+
+  return { action, payload: commandPayload };
+}
+
+/**
+ * Validates and normalises a command action and its payload. The relay calls
+ * this before forwarding a browser command; the web client can call it to fail
+ * fast without a network round trip.
+ */
+export function validateActionPayload(
+  action: ActionType,
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
+  if (NO_PAYLOAD_ACTIONS.has(action)) {
+    if (Object.keys(payload).length > 0) {
+      throw new ProtocolError('BAD_PAYLOAD', `${action} does not accept a payload`);
+    }
+    return {};
+  }
+
+  switch (action) {
+    case 'SET_VOLUME': {
+      assertOnlyKeys(payload, ['percent'], action);
+      if (!isFiniteInteger(payload.percent)) {
+        throw new ProtocolError('BAD_PAYLOAD', 'percent must be an integer');
+      }
+      const percent = payload.percent as number;
+      if (percent < 0 || percent > 100) {
+        throw new ProtocolError('BAD_PAYLOAD', 'percent must be between 0 and 100');
+      }
+      return { percent };
+    }
+    case 'LAUNCH_APP': {
+      assertOnlyKeys(payload, ['packageName'], action);
+      const packageName = requireString(payload.packageName, 'packageName', 1, 255);
+      if (!PACKAGE_PATTERN.test(packageName)) {
+        throw new ProtocolError('BAD_PAYLOAD', 'packageName has an invalid format');
+      }
+      return { packageName };
+    }
+    default:
+      throw new ProtocolError('UNKNOWN_ACTION', `Unknown action ${action}`);
+  }
+}
+
+export function assertCommandResultPayload(payload: unknown): CommandResultPayload {
+  if (!isRecord(payload)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'COMMAND_RESULT payload must be an object');
+  }
+  assertOnlyKeys(payload, ['success', 'message', 'code', 'data'], 'COMMAND_RESULT');
+  if (typeof payload.success !== 'boolean') {
+    throw new ProtocolError('BAD_PAYLOAD', 'success must be a boolean');
+  }
+  const message = requireString(payload.message, 'message', 1, 500);
+  const result: CommandResultPayload = { success: payload.success, message };
+  if (payload.code !== undefined) {
+    result.code = requireString(payload.code, 'code', 1, 64);
+  }
+  if (payload.data !== undefined) {
+    if (!isRecord(payload.data)) {
+      throw new ProtocolError('BAD_PAYLOAD', 'data must be an object');
+    }
+    result.data = payload.data;
+  }
+  return result;
+}
+
+function assertVolume(value: unknown): VolumeState {
+  if (!isRecord(value)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'volume must be an object');
+  }
+  assertOnlyKeys(value, ['level', 'max', 'percent', 'muted'], 'volume');
+  if (
+    !isFiniteInteger(value.level) ||
+    !isFiniteInteger(value.max) ||
+    !isFiniteInteger(value.percent) ||
+    typeof value.muted !== 'boolean'
+  ) {
+    throw new ProtocolError('BAD_PAYLOAD', 'volume has invalid fields');
+  }
+  const volume = value as unknown as VolumeState;
+  if (volume.level < 0 || volume.max < 0 || volume.percent < 0 || volume.percent > 100) {
+    throw new ProtocolError('BAD_PAYLOAD', 'volume values are out of range');
+  }
+  return volume;
+}
+
+export function assertStatePayload(payload: unknown): StatePayload {
+  if (!isRecord(payload)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'STATE payload must be an object');
+  }
+  assertOnlyKeys(payload, ['volume', 'connection', 'timestamp'], 'STATE');
+  if (!isRecord(payload.connection)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'connection must be an object');
+  }
+  assertOnlyKeys(payload.connection, ['state', 'lastCommunicationAt'], 'connection');
+  if (!isFiniteInteger(payload.timestamp)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'timestamp must be an integer');
+  }
+  const lastCommunicationAt = payload.connection.lastCommunicationAt;
+  if (
+    lastCommunicationAt !== undefined &&
+    lastCommunicationAt !== null &&
+    !isFiniteInteger(lastCommunicationAt)
+  ) {
+    throw new ProtocolError('BAD_PAYLOAD', 'lastCommunicationAt must be an integer');
+  }
+  return {
+    volume: assertVolume(payload.volume),
+    connection: {
+      state: requireString(payload.connection.state, 'connection.state', 1, 64),
+      lastCommunicationAt:
+        lastCommunicationAt === undefined || lastCommunicationAt === null
+          ? null
+          : (lastCommunicationAt as number),
+    },
+    timestamp: payload.timestamp as number,
+  };
+}
+
+export function assertHeartbeatPayload(payload: unknown): HeartbeatPayload {
+  if (!isRecord(payload)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'HEARTBEAT payload must be an object');
+  }
+  assertOnlyKeys(payload, ['ts'], 'HEARTBEAT');
+  if (!isFiniteInteger(payload.ts)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'ts must be an integer');
+  }
+  return { ts: payload.ts as number };
+}
+
+export function assertErrorPayload(payload: unknown): ErrorPayload {
+  if (!isRecord(payload)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'ERROR payload must be an object');
+  }
+  assertOnlyKeys(payload, ['code', 'message', 'fatal'], 'ERROR');
+  const result: ErrorPayload = {
+    code: requireString(payload.code, 'code', 1, 64),
+    message: requireString(payload.message, 'message', 1, 500),
+  };
+  if (payload.fatal !== undefined) {
+    if (typeof payload.fatal !== 'boolean') {
+      throw new ProtocolError('BAD_PAYLOAD', 'fatal must be a boolean');
+    }
+    result.fatal = payload.fatal;
+  }
+  return result;
+}
