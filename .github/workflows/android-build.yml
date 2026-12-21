@@ -28,8 +28,25 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      # Google no longer serves the deprecated 'tools' SDK package, which
+      # android-actions/setup-android@v3 installed by default -> the action
+      # died with "Failed to find package 'tools'". Instead of a third-party
+      # action, use the SDK that GitHub's ubuntu-latest runners already ship:
+      # accept licenses and preinstall the platform this app compiles against
+      # (compileSdk 36). AGP then auto-installs the exact build-tools it wants.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then SDKM="$(command -v sdkmanager || true)"; fi
+          if [ -z "${SDKM:-}" ] || [ ! -x "$SDKM" ]; then
+            echo "::error::sdkmanager not found on this runner"
+            exit 1
+          fi
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" --install "platform-tools" "platforms;android-36"
+          echo "sdkmanager ready: $SDKM"
 
       - name: Build and unit-test
         working-directory: android-tv
