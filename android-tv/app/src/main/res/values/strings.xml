@@ -8,7 +8,7 @@
 
     <string name="accessibility_label">D6 Remote Control</string>
     <string name="accessibility_summary">Lets the D6 Remote app send D-pad, Back and Home commands to the TV.</string>
-    <string name="accessibility_description">Required for remote navigation. The service performs global actions only and does not read screen content.</string>
+    <string name="accessibility_description">Required for remote navigation. Moves focus between the on-screen items of the active window and clicks the focused item. It does not read or store screen text and does not intercept the physical remote.</string>
 
     <string name="status_idle">Stopped</string>
     <string name="status_connecting">Connecting…</string>

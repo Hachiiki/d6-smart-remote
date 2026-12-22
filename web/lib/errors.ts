@@ -4,7 +4,7 @@ const HINTS: Record<string, string> = {
   ACCESSIBILITY_NOT_ENABLED:
     "Turn on D6 Remote Control in the TV's Settings > Accessibility, then try again.",
   ACTION_FAILED:
-    'Android rejected the action. The foreground app or the D6 firmware may block it.',
+    "The app on screen did not accept the focus move or click. Some apps, video players and games ignore D-pad focus.",
   LAUNCH_NOT_CONFIRMED:
     'Android may have blocked the background launch. Enable the D6 Remote accessibility service and try again.',
   APP_NOT_FOUND: 'That app is not installed on the D6.',
@@ -16,6 +16,10 @@ const HINTS: Record<string, string> = {
     'A third-party APK cannot put the D6 into deep sleep. Use the TV remote or the D6 power button.',
   VOLUME_UNAVAILABLE:
     'The D6 did not change the media volume. It may use fixed volume or HDMI-CEC volume.',
+  NAV_NO_WINDOW:
+    'Nothing on screen can be navigated right now (lock screen, video overlay, or the screen is off).',
+  NAV_NO_FOCUS:
+    'This screen has no focused item — likely a game or video surface that does not support D-pad focus.',
   DEVICE_OFFLINE:
     'The D6 is offline. Open the D6 Remote app on the TV and check its connection.',
   TIMEOUT: 'The D6 did not respond in time.',

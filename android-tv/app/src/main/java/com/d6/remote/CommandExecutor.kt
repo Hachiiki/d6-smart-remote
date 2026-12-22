@@ -2,9 +2,11 @@ package com.d6.remote
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.view.View
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
@@ -93,25 +95,73 @@ class CommandExecutor(private val context: Context) {
                 "ACCESSIBILITY_NOT_ENABLED",
                 "Enable D6 Remote Control in Android TV Settings > Accessibility",
             )
-        val globalAction = when (action) {
-            Actions.NAV_UP -> AccessibilityService.GLOBAL_ACTION_DPAD_UP
-            Actions.NAV_DOWN -> AccessibilityService.GLOBAL_ACTION_DPAD_DOWN
-            Actions.NAV_LEFT -> AccessibilityService.GLOBAL_ACTION_DPAD_LEFT
-            Actions.NAV_RIGHT -> AccessibilityService.GLOBAL_ACTION_DPAD_RIGHT
-            Actions.NAV_OK -> AccessibilityService.GLOBAL_ACTION_DPAD_CENTER
-            Actions.NAV_BACK -> AccessibilityService.GLOBAL_ACTION_BACK
-            Actions.NAV_HOME -> AccessibilityService.GLOBAL_ACTION_HOME
+
+        // Back and Home are real global actions on every supported version.
+        when (action) {
+            Actions.NAV_BACK -> {
+                if (!service.performGlobal(AccessibilityService.GLOBAL_ACTION_BACK)) {
+                    throw CommandException(
+                        "ACTION_FAILED",
+                        "Android did not accept the Back action",
+                    )
+                }
+                return ok("Back")
+            }
+            Actions.NAV_HOME -> {
+                if (!service.performGlobal(AccessibilityService.GLOBAL_ACTION_HOME)) {
+                    throw CommandException(
+                        "ACTION_FAILED",
+                        "Android did not accept the Home action",
+                    )
+                }
+                return ok("Home")
+            }
+        }
+
+        // D-pad via global actions exists only on Android 13 (API 33)+.
+        // GLOBAL_ACTION_DPAD_* are API-33 constants; on older firmwares the
+        // call is silently rejected (performGlobalAction returns false), so
+        // node-based focus navigation below is the primary path in practice.
+        if (Build.VERSION.SDK_INT >= 33) {
+            val global = when (action) {
+                Actions.NAV_UP -> AccessibilityService.GLOBAL_ACTION_DPAD_UP
+                Actions.NAV_DOWN -> AccessibilityService.GLOBAL_ACTION_DPAD_DOWN
+                Actions.NAV_LEFT -> AccessibilityService.GLOBAL_ACTION_DPAD_LEFT
+                Actions.NAV_RIGHT -> AccessibilityService.GLOBAL_ACTION_DPAD_RIGHT
+                Actions.NAV_OK -> AccessibilityService.GLOBAL_ACTION_DPAD_CENTER
+                else -> null
+            }
+            if (global != null && service.performGlobal(global)) return ok(message)
+        }
+
+        // Node-tree navigation: move the input focus through the active
+        // window's focusable items, then click them with ACTION_CLICK.
+        return when (action) {
+            Actions.NAV_UP -> nodeNavigate(service, View.FOCUS_UP, message)
+            Actions.NAV_DOWN -> nodeNavigate(service, View.FOCUS_DOWN, message)
+            Actions.NAV_LEFT -> nodeNavigate(service, View.FOCUS_LEFT, message)
+            Actions.NAV_RIGHT -> nodeNavigate(service, View.FOCUS_RIGHT, message)
+            Actions.NAV_OK -> nodeActivate(service)
             else -> throw CommandException("UNKNOWN_ACTION", "Unknown navigation action")
         }
-        val accepted = service.performGlobalAction(globalAction)
-        if (!accepted) {
-            throw CommandException(
-                "ACTION_FAILED",
-                "Android rejected $action; the foreground app or firmware may block it",
-            )
-        }
-        return ok(message)
     }
+
+    private fun nodeNavigate(
+        service: RemoteAccessibilityService,
+        direction: Int,
+        message: String,
+    ): CommandResultPayload = when (val result = service.navigate(direction)) {
+        NavResult.Accepted -> ok(message)
+        NavResult.Edge -> ok("At the edge of the list")
+        is NavResult.Failed -> throw CommandException(result.code, result.message)
+    }
+
+    private fun nodeActivate(service: RemoteAccessibilityService): CommandResultPayload =
+        when (val result = service.activate()) {
+            NavResult.Accepted -> ok("OK")
+            NavResult.Edge -> ok("OK")
+            is NavResult.Failed -> throw CommandException(result.code, result.message)
+        }
 
     private fun volumeResult(message: String, state: VolumeState): CommandResultPayload {
         val data = JsonObject()
