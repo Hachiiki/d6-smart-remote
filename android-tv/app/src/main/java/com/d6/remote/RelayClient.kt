@@ -249,11 +249,11 @@ class RelayClient(
             }
             "ERROR" -> {
                 val error = parse(envelope.payload, ErrorPayload::class.java) ?: return
-                if (
-                    error.fatal == true ||
-                    error.code == "AUTH_FAILED" ||
-                    error.code == "AUTH_TIMEOUT"
-                ) {
+                if (error.code == "AUTH_FAILED" || error.code == "AUTH_TIMEOUT") {
+                    // Only genuinely dead authentication clears the token.
+                    // Other fatal errors (e.g. a duplicate-connection race)
+                    // resolve on the next attempt, so the token must survive
+                    // them — wiping it here forced needless re-pairing.
                     secureStore.clear()
                     paired = false
                 }
@@ -271,8 +271,10 @@ class RelayClient(
             return
         }
         if (code == 1008) {
-            secureStore.clear()
-            paired = false
+            // Policy rejection. Do NOT wipe the stored token: the relay marks
+            // dead auth via AUTH_FAILED/AUTH_TIMEOUT (handled in the ERROR
+            // branch), while transient 1008 closes — like a duplicate-device
+            // race — resolve on the next attempt with the token intact.
             reconnectAttempt = 0
             val delay = 1_000L
             listener.onStateChanged(ConnectionState.Reconnecting(1, delay))

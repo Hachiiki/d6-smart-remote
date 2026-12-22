@@ -352,14 +352,18 @@ export class Relay {
         return;
       }
       if (this.devices.has(payload.deviceId)) {
-        this.sendError(
-          conn.ws,
-          'DEVICE_ALREADY_CONNECTED',
-          'Another connection is already using this device id',
-          true,
-        );
-        this.closeSocket(conn.ws, 1008, 'Duplicate device');
-        return;
+        const stale = this.devices.get(payload.deviceId);
+        if (stale) {
+          // A previous socket is still registered for this device: it died
+          // silently (network flap, relay restart, platform sleep) and the
+          // sweeper has not collected it yet. The freshly authenticated
+          // connection is the live one, so it wins: kick the stale socket
+          // and take over instead of rejecting the reconnect.
+          this.logger.log(
+            `[relay] superseded stale connection for ${payload.deviceName} (${shortId(payload.deviceId)})`,
+          );
+          this.closeSocket(stale.ws, 4000, 'Superseded by a newer connection');
+        }
       }
 
       conn.deviceId = payload.deviceId;

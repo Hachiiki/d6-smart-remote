@@ -363,6 +363,50 @@ describe('reconnection and pairing epochs', () => {
     expect(result.payload?.success).toBe(true);
   });
 
+  it('supersedes a half-open stale socket instead of rejecting the live one', async () => {
+    const device = await connectDevice();
+    const paired = await pair(device.code);
+    const cookie = paired.cookie!.split(';')[0];
+    const client = await connectClient(cookie);
+    const pairedMessage = await device.reader.waitFor('PAIRED');
+    const token = pairedMessage.payload?.deviceToken as string;
+
+    // Simulate a half-open connection: the relay still believes the old
+    // socket is alive (no close event fired), and the device reconnects.
+    const staleClose = new Promise<number>((resolve) => {
+      device.ws.once('close', (code) => resolve(code));
+    });
+
+    const reconnected = await openSocket(wsUrl('/ws/device'));
+    const reader = new Reader(reconnected);
+    reconnected.send(
+      serializeEnvelope('HELLO', {
+        deviceId: device.deviceId,
+        deviceName: 'D6',
+        appVersion: '1.0.0',
+        protocolVersion: 1,
+        deviceToken: token,
+      }),
+    );
+
+    // The fresh, authenticated connection is accepted...
+    await reader.waitFor('WELCOME');
+    // ...and the stale socket is kicked with 4000 — never the live one.
+    await expect(staleClose).resolves.toBe(4000);
+
+    // The browser session survives and commands route to the new socket.
+    client.ws.send(
+      serializeEnvelope('COMMAND', { action: 'GET_VOLUME', payload: {} }, 'cmd-sup'),
+    );
+    const command = await reader.waitFor('COMMAND');
+    expect(command.id).toBe('cmd-sup');
+    reconnected.send(
+      serializeEnvelope('COMMAND_RESULT', { success: true, message: 'ok' }, 'cmd-sup'),
+    );
+    const result = await client.reader.waitFor('COMMAND_RESULT');
+    expect(result.payload?.success).toBe(true);
+  });
+
   it('closes stale browsers after the device re-pairs', async () => {
     const device = await connectDevice();
     const paired = await pair(device.code);
