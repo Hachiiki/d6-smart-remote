@@ -150,6 +150,60 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:text="@string/overlay_title"
+                android:textAppearance="@style/D6Label" />
+
+            <TextView
+                android:id="@+id/text_overlay_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:textAppearance="@style/D6Body" />
+
+            <Button
+                android:id="@+id/button_overlay"
+                style="@style/D6Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="@string/button_overlay" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/D6Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/accessibility_title"
+                android:textAppearance="@style/D6Label" />
+
+            <TextView
+                android:id="@+id/text_accessibility_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:textAppearance="@style/D6Body" />
+
+            <Button
+                android:id="@+id/button_accessibility"
+                style="@style/D6Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="@string/button_accessibility" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/D6Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:text="@string/volume_title"
                 android:textAppearance="@style/D6Label" />
 
@@ -232,60 +286,6 @@
                     android:visibility="gone"
                     android:text="@string/button_install_update" />
             </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            style="@style/D6Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/accessibility_title"
-                android:textAppearance="@style/D6Label" />
-
-            <TextView
-                android:id="@+id/text_accessibility_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:textAppearance="@style/D6Body" />
-
-            <Button
-                android:id="@+id/button_accessibility"
-                style="@style/D6Button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="@string/button_accessibility" />
-        </LinearLayout>
-
-        <LinearLayout
-            style="@style/D6Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/overlay_title"
-                android:textAppearance="@style/D6Label" />
-
-            <TextView
-                android:id="@+id/text_overlay_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:textAppearance="@style/D6Body" />
-
-            <Button
-                android:id="@+id/button_overlay"
-                style="@style/D6Button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="@string/button_overlay" />
         </LinearLayout>
 
         <LinearLayout

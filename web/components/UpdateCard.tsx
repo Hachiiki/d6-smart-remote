@@ -34,6 +34,9 @@ type UpdateState =
   | { kind: 'available'; latest: LatestRelease }
   | { kind: 'ahead'; latest: LatestRelease };
 
+/** Releases since this version are signed with one stable in-repo key. */
+const STABLE_SIGNING_SINCE = '1.1.2';
+
 function formatBytes(bytes: number): string {
   if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
   if (bytes >= 1_000) return `${Math.round(bytes / 1_000)} kB`;
@@ -205,6 +208,17 @@ export function UpdateCard({ appVersion, deviceOnline }: UpdateCardProps) {
               </a>
               .
             </p>
+            {appVersion != null && isNewer(appVersion, STABLE_SIGNING_SINCE) && (
+              <p className="mt-2 rounded-lg border border-warn/25 bg-warn/5 px-2.5 py-2 text-[11px] leading-relaxed text-warn/90">
+                Versions before v1.1.2 were signed with temporary keys, so
+                Android will refuse this update over the installed app
+                (&quot;App not installed&quot;). One-time fix: download the APK from
+                the release page, uninstall D6 Remote on the TV (Settings →
+                Apps → D6 Remote → Uninstall), install the downloaded file,
+                then pair the web remote again. From v1.1.2 on, updates install
+                in place.
+              </p>
+            )}
           </div>
         </div>
       )}

@@ -142,9 +142,12 @@ export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCar
       {bannerReady === false && (
         <p className="mt-3 rounded-xl border border-warn/25 bg-warn/5 px-3 py-2.5 text-[11px] leading-relaxed text-warn/90">
           One-time setup so messages pop up over anything playing: on the TV,
-          open the D6 Remote app → <span className="font-medium">Display over other apps</span>{' '}
-          → Allow. Until then, messages are sent as system notifications,
-          which some TV sticks never display.
+          open the D6 Remote app, scroll to the{' '}
+          <span className="font-medium">Display over other apps</span> card
+          (right below Pairing) and press{' '}
+          <span className="font-medium">Allow display over other apps</span>,
+          then turn on the permission on the next screen. Until then, messages
+          are sent as system notifications, which some TV sticks never display.
         </p>
       )}
     </Panel>
