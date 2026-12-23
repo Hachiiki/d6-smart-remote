@@ -129,17 +129,26 @@ class CommandExecutor(
             }
         }
 
-        // D-pad via global actions exists only on Android 13 (API 33)+.
+        // D-pad moves via global actions exist only on Android 13 (API 33)+.
         // GLOBAL_ACTION_DPAD_* are API-33 constants; on older firmwares the
         // call is silently rejected (performGlobalAction returns false), so
         // node-based focus navigation below is the primary path in practice.
-        if (Build.VERSION.SDK_INT >= 33) {
+        //
+        // OK deliberately has no global action. GLOBAL_ACTION_DPAD_CENTER
+        // injects a synthetic DPAD_CENTER key press, and on several TV
+        // launchers (including the D6-class sticks this app targets) that
+        // injected press is read as a LONG press: pressing OK on an app opened
+        // the long-press options menu instead of the app. OK therefore always
+        // goes through the accessibility tree's ACTION_CLICK — a semantic
+        // click that cannot be interpreted as a long press — with a short tap
+        // gesture as fallback for apps that do not implement ACTION_CLICK
+        // (the fallback recommended by the Android docs).
+        if (Build.VERSION.SDK_INT >= 33 && action != Actions.NAV_OK) {
             val global = when (action) {
                 Actions.NAV_UP -> AccessibilityService.GLOBAL_ACTION_DPAD_UP
                 Actions.NAV_DOWN -> AccessibilityService.GLOBAL_ACTION_DPAD_DOWN
                 Actions.NAV_LEFT -> AccessibilityService.GLOBAL_ACTION_DPAD_LEFT
                 Actions.NAV_RIGHT -> AccessibilityService.GLOBAL_ACTION_DPAD_RIGHT
-                Actions.NAV_OK -> AccessibilityService.GLOBAL_ACTION_DPAD_CENTER
                 else -> null
             }
             if (global != null && service.performGlobal(global)) return ok(message)

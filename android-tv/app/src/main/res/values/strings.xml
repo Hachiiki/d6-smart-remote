@@ -43,6 +43,7 @@
     <string name="updates_up_to_date">Up to date — v%1$s is the latest release.</string>
     <string name="updates_available">Update available: v%1$s (%2$s)</string>
     <string name="updates_notes">Release notes: %1$s</string>
+    <string name="updates_reinstall_hint">One-time step when updating from before v1.1.2: earlier releases were signed with temporary keys, so Android will refuse this update over them (App not installed). Download the APK from github.com/Hachiiki/d6-smart-remote/releases, uninstall D6 Remote (Settings > Apps), install the downloaded file, and pair the web remote again. From v1.1.2 on, updates install in place.</string>
     <string name="button_check_update">Check for updates</string>
     <string name="button_install_update">Download and update</string>
     <string name="updates_downloading">Downloading the update… %1$d%%</string>
@@ -55,10 +56,10 @@
     <string name="accessibility_disabled">Not enabled. Navigation commands will fail until you turn on D6 Remote Control in Accessibility settings.</string>
     <string name="button_accessibility">Open accessibility settings</string>
 
-    <string name="overlay_title">Background app launches</string>
-    <string name="overlay_enabled">Granted. Apps can be launched while this app is in the background.</string>
-    <string name="overlay_disabled">Not granted. App launches may be blocked while this app is in the background. Navigation still works if the accessibility service is enabled.</string>
-    <string name="button_overlay">Open overlay settings</string>
+    <string name="overlay_title">Display over other apps</string>
+    <string name="overlay_enabled">Allowed. Messages from the web remote pop up as a banner over anything playing, and apps can be launched while D6 Remote is in the background.</string>
+    <string name="overlay_disabled">Not allowed yet. One-time setup: press the button below and allow it on the next screen. Until then, messages are sent as system notifications (which some TV sticks never show) and app launches from the dashboard may be blocked.</string>
+    <string name="button_overlay">Allow display over other apps</string>
     <string name="overlay_unavailable">Overlay settings are not available on this device.</string>
 
     <string name="relay_title">Relay server</string>

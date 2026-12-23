@@ -255,8 +255,20 @@ class MainActivity : AppCompatActivity() {
                 release.version,
                 release.apkName,
             )
+            val details = mutableListOf<String>()
             if (!release.notes.isNullOrBlank()) {
-                textUpdateNotes.text = getString(R.string.updates_notes, release.notes)
+                details.add(getString(R.string.updates_notes, release.notes))
+            }
+            // Updating from anything older than v1.1.2 crosses the signing
+            // change, which Android rejects over an installed app — say so
+            // instead of letting the installer fail mysteriously.
+            if (Updater.isNewer(BuildConfig.VERSION_NAME, Updater.STABLE_SIGNING_SINCE)) {
+                details.add(getString(R.string.updates_reinstall_hint))
+            }
+            if (details.isEmpty()) {
+                textUpdateNotes.visibility = android.view.View.GONE
+            } else {
+                textUpdateNotes.text = details.joinToString("\n\n")
                 textUpdateNotes.visibility = android.view.View.VISIBLE
             }
             buttonInstallUpdate.visibility = android.view.View.VISIBLE

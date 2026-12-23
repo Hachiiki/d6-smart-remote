@@ -1,9 +1,14 @@
 package com.d6.remote
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Path
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The only non-root way for a third-party APK to send Back and Home globally
@@ -19,6 +24,10 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 class RemoteAccessibilityService : AccessibilityService() {
     companion object {
+        // Short enough that no launcher can read it as a long press
+        // (the platform long-press timeout is ~400 ms).
+        private const val TAP_MS = 48L
+
         @Volatile
         var instance: RemoteAccessibilityService? = null
             private set
@@ -107,29 +116,94 @@ class RemoteAccessibilityService : AccessibilityService() {
         return NavResult.Accepted
     }
 
-    /** OK / Select: click whatever currently holds the input focus. */
+    /**
+     * OK / Select: click whatever currently holds the input focus.
+     *
+     * Never uses GLOBAL_ACTION_DPAD_CENTER — the synthetic DPAD_CENTER key
+     * press it injects is read as a long press by several TV launchers
+     * (see CommandExecutor). ACTION_CLICK is a semantic click and cannot
+     * manifest as a long press.
+     */
     fun activate(): NavResult {
         val root = awaitRoot() ?: return NavResult.Failed(
             "NAV_NO_WINDOW",
             "No accessible window on screen right now",
         )
-        val node = findFocusedNode(root)
+        val focused = findFocusedNode(root)
             ?: return NavResult.Failed(
                 "NAV_NO_FOCUS",
                 "Nothing is focused on screen to activate",
             )
-        val clicked = try {
-            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        } catch (error: IllegalStateException) {
+
+        // 1. Click the focused node itself.
+        if (clickNode(focused)) return NavResult.Accepted
+
+        // 2. Many screens put the input focus on a child view inside the real
+        //    clickable card. Walk up and click the nearest clickable ancestor.
+        var ancestor = parentOf(focused)
+        var steps = 0
+        while (ancestor != null && steps < 6) {
+            if (ancestor.isClickable && clickNode(ancestor)) return NavResult.Accepted
+            ancestor = parentOf(ancestor)
+            steps += 1
+        }
+
+        // 3. Last resort, recommended by the Android docs for apps that do
+        //    not implement ACTION_CLICK: a real touch tap on the centre of
+        //    the focused node, deliberately short so it can never be read as
+        //    a long press.
+        if (tapCenter(focused)) return NavResult.Accepted
+
+        return NavResult.Failed(
+            "ACTION_FAILED",
+            "The focused item did not accept the click",
+        )
+    }
+
+    private fun clickNode(node: AccessibilityNodeInfo): Boolean = try {
+        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    } catch (error: IllegalStateException) {
+        false
+    }
+
+    private fun parentOf(node: AccessibilityNodeInfo): AccessibilityNodeInfo? = try {
+        node.parent
+    } catch (error: IllegalStateException) {
+        null
+    }
+
+    /** Dispatches a TAP_MS tap at the node's centre and waits for the result. */
+    private fun tapCenter(node: AccessibilityNodeInfo): Boolean {
+        val bounds = Rect()
+        return try {
+            node.getBoundsInScreen(bounds)
+            if (bounds.isEmpty) return false
+            val path = Path().apply {
+                moveTo(bounds.exactCenterX(), bounds.exactCenterY())
+            }
+            val stroke = GestureDescription.StrokeDescription(path, 0, TAP_MS)
+            val gesture = GestureDescription.Builder().addStroke(stroke).build()
+            val done = CountDownLatch(1)
+            var completed = false
+            dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        completed = true
+                        done.countDown()
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        completed = false
+                        done.countDown()
+                    }
+                },
+                null,
+            )
+            done.await(1, TimeUnit.SECONDS) && completed
+        } catch (error: Exception) {
             false
         }
-        if (!clicked) {
-            return NavResult.Failed(
-                "ACTION_FAILED",
-                "The focused item did not accept the click",
-            )
-        }
-        return NavResult.Accepted
     }
 
     /**

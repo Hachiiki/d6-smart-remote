@@ -15,8 +15,11 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Self-update from the project's public GitHub releases
- * (https://github.com/Hachiiki/d6-smart-remote/releases). The APK there is
- * built by CI on every v* tag.
+ * (https://github.com/Hachiiki/d6-smart-remote/releases). Since v1.1.2 the
+ * release APK is built and signed by CI with one stable in-repo key, so an
+ * update installs over an already-installed version. (Releases before
+ * v1.1.2 were debug builds signed with ephemeral CI keys — every APK had a
+ * different signature, so Android refused updates over an old install.)
  *
  * Flow: check the latest release, compare versions, download the APK into
  * the app's own external files directory (no storage permission needed), then
@@ -27,6 +30,10 @@ import java.util.concurrent.TimeUnit
 object Updater {
     const val REPO_URL = "https://github.com/Hachiiki/d6-smart-remote/releases"
     const val AUTO_CHECK_INTERVAL_MS: Long = 24 * 60 * 60 * 1000L
+
+    /** First release signed with the stable in-repo key; updates crossing
+     * this boundary must be installed over a removed app (one time only). */
+    const val STABLE_SIGNING_SINCE = "1.1.2"
 
     private const val REPO = "Hachiiki/d6-smart-remote"
     private const val LATEST_URL = "https://api.github.com/repos/$REPO/releases/latest"
