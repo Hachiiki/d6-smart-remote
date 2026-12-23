@@ -1,0 +1,23 @@
+D6 Smart Remote — signing fix package checksums
+=================================================
+
+d6-remote-v1.1.2-signed.apk
+  file SHA-256:  159f49254e50030cd0863434b3259975516d2c321539248cc42727add366e529
+  package:       com.d6.remote
+  versionName:   1.1.2   versionCode: 6
+  APK Signature Scheme v2, signer certificate SHA-256:
+                87fa17ac1f2e75ec8ec668d4a8398b27c4e1dfc2f01b214edd5b25bcc038d960
+                (CN=D6 Remote, OU=d6-smart-remote, O=Hachiiki)
+
+android-tv/keystore/d6-release.keystore.b64
+  decoded binary keystore SHA-256:
+                b3eb94f401d2220465ad9e21e98867771168b730ab316519e4b10fa5c782b5d7
+  key alias:     d6release
+  store password: d6-remote-release (default; override in CI via the
+                  D6_STORE_PASSWORD / D6_KEY_PASSWORD env vars)
+  certificate SHA-256 (matches the APK signer above):
+                87fa17ac1f2e75ec8ec668d4a8398b27c4e1dfc2f01b214edd5b25bcc038d960
+
+After Part B of MANUAL-STEPS.md, CI signs every release with this same
+keystore, so the APK in this package and any CI-built release APK accept
+each other as in-place updates.
