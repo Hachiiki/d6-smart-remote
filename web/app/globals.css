@@ -1,17 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0b0f14;
-  --color-panel: #111821;
-  --color-panel-2: #16202b;
-  --color-line: #223041;
-  --color-fg: #e6edf3;
-  --color-muted: #8b98a5;
-  --color-accent: #38bdf8;
-  --color-accent-soft: #0e2a3a;
-  --color-good: #34d399;
+  /* Deep-space ink with a cold blue cast — TV-room at night. */
+  --color-ink: #05070c;
+  --color-panel: #0b1018;
+  --color-panel-2: #101724;
+  --color-line: #1d2839;
+  --color-fg: #e9eff9;
+  --color-muted: #8c9ab0;
+  --color-accent: #3ec6ff;
+  --color-violet: #a78bfa;
+  --color-accent-soft: #0c2436;
+  --color-good: #3ddc97;
   --color-warn: #fbbf24;
-  --color-bad: #f87171;
+  --color-bad: #ff7676;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
@@ -24,20 +26,21 @@ html {
 
 body {
   min-height: 100vh;
-  background-color: var(--color-ink);
-  background-image: radial-gradient(
-    1100px 520px at 50% -12%,
-    rgba(56, 189, 248, 0.07),
-    transparent 62%
-  );
   color: var(--color-fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  background-color: var(--color-ink);
+  background-image:
+    radial-gradient(52rem 30rem at 12% -8%, rgba(62, 198, 255, 0.13), transparent 60%),
+    radial-gradient(44rem 28rem at 96% 4%, rgba(167, 139, 250, 0.12), transparent 60%),
+    radial-gradient(60rem 40rem at 50% 118%, rgba(62, 198, 255, 0.06), transparent 62%);
+  background-attachment: fixed;
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
@@ -52,10 +55,192 @@ button {
 }
 
 ::selection {
-  background: rgba(56, 189, 248, 0.3);
+  background: rgba(62, 198, 255, 0.3);
 }
 
-/* Volume range: a single accent track with a large thumb for touch use. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1d2839;
+  border-radius: 999px;
+  border: 2px solid var(--color-ink);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* --------------------------------------------------------------------------
+ * Glass surfaces
+ * ------------------------------------------------------------------------ */
+
+.glass {
+  background: linear-gradient(
+    160deg,
+    rgba(21, 30, 46, 0.72),
+    rgba(11, 16, 24, 0.86)
+  );
+  border: 1px solid rgba(118, 144, 178, 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(233, 239, 249, 0.05),
+    0 24px 60px -32px rgba(0, 0, 0, 0.9);
+}
+
+.glass-hover {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.glass-hover:hover {
+  border-color: rgba(62, 198, 255, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(233, 239, 249, 0.06),
+    0 0 0 1px rgba(62, 198, 255, 0.12),
+    0 28px 70px -34px rgba(62, 198, 255, 0.35);
+}
+
+/* Accent gradient text and rules. */
+.text-gradient {
+  background: linear-gradient(100deg, #3ec6ff 10%, #a78bfa 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.rule-gradient {
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(62, 198, 255, 0.35),
+    rgba(167, 139, 250, 0.35),
+    transparent
+  );
+}
+
+/* --------------------------------------------------------------------------
+ * Remote D-pad
+ * ------------------------------------------------------------------------ */
+
+.dpad-ring {
+  background:
+    radial-gradient(58% 58% at 50% 42%, rgba(5, 7, 12, 0.9), rgba(5, 7, 12, 0.98) 78%),
+    conic-gradient(
+      from 210deg,
+      rgba(62, 198, 255, 0.55),
+      rgba(167, 139, 250, 0.5),
+      rgba(62, 198, 255, 0.08),
+      rgba(167, 139, 250, 0.5),
+      rgba(62, 198, 255, 0.55)
+    );
+  box-shadow:
+    0 0 40px -8px rgba(62, 198, 255, 0.35),
+    0 0 90px -30px rgba(167, 139, 250, 0.4),
+    inset 0 0 26px rgba(5, 7, 12, 0.95);
+}
+
+.dpad-button {
+  background: linear-gradient(165deg, rgba(38, 50, 70, 0.85), rgba(13, 19, 30, 0.95));
+  border: 1px solid rgba(118, 144, 178, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(233, 239, 249, 0.08),
+    0 8px 22px -10px rgba(0, 0, 0, 0.85);
+  transition:
+    transform 140ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease;
+}
+
+.dpad-button:hover:not(:disabled) {
+  border-color: rgba(62, 198, 255, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(233, 239, 249, 0.1),
+    0 0 0 4px rgba(62, 198, 255, 0.1),
+    0 10px 26px -10px rgba(62, 198, 255, 0.45);
+}
+
+.dpad-button:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.dpad-ok {
+  background: linear-gradient(160deg, #6fd8ff, #3ea8ff 45%, #7c6cf6 110%);
+  border: 1px solid rgba(233, 239, 249, 0.35);
+  color: #041018;
+  box-shadow:
+    0 0 28px -4px rgba(62, 198, 255, 0.65),
+    0 0 70px -20px rgba(124, 108, 246, 0.55),
+    inset 0 1px 0 rgba(233, 239, 249, 0.4);
+  transition: transform 140ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.dpad-ok:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow:
+    0 0 34px -4px rgba(62, 198, 255, 0.8),
+    0 0 90px -20px rgba(124, 108, 246, 0.65),
+    inset 0 1px 0 rgba(233, 239, 249, 0.5);
+}
+
+.dpad-ok:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+/* --------------------------------------------------------------------------
+ * Live indicators
+ * ------------------------------------------------------------------------ */
+
+.pulse-dot {
+  position: relative;
+}
+
+.pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  opacity: 0.55;
+  animation: pulse-ring 2s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.float-slow {
+  animation: float-slow 5s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+ * Volume range
+ * ------------------------------------------------------------------------ */
+
 input[type="range"].volume-range {
   -webkit-appearance: none;
   appearance: none;
@@ -64,10 +249,10 @@ input[type="range"].volume-range {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--color-accent) 0%,
-    var(--color-accent) var(--range-value, 0%),
-    var(--color-line) var(--range-value, 0%),
-    var(--color-line) 100%
+    #3ec6ff 0%,
+    #a78bfa var(--range-value, 0%),
+    rgba(118, 144, 178, 0.18) var(--range-value, 0%),
+    rgba(118, 144, 178, 0.18) 100%
   );
   outline: none;
   cursor: pointer;
@@ -76,36 +261,45 @@ input[type="range"].volume-range {
 input[type="range"].volume-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   background: #f3f8fc;
-  border: 3px solid var(--color-accent);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  border: 3px solid #3ec6ff;
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.5),
+    0 0 18px rgba(62, 198, 255, 0.55);
 }
 
 input[type="range"].volume-range::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: #f3f8fc;
-  border: 3px solid var(--color-accent);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  border: 3px solid #3ec6ff;
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.5),
+    0 0 18px rgba(62, 198, 255, 0.55);
 }
 
 input[type="range"].volume-range:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-.remote-glow {
-  background:
-    radial-gradient(
-      240px 240px at 50% 38%,
-      rgba(56, 189, 248, 0.09),
-      transparent 68%
-    ),
-    var(--color-panel);
+/* Usage split bar. */
+.usage-bar {
+  background: rgba(118, 144, 178, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.usage-bar-fill-on {
+  background: linear-gradient(90deg, rgba(62, 198, 255, 0.9), rgba(167, 139, 250, 0.9));
+  box-shadow: 0 0 18px rgba(62, 198, 255, 0.4);
+}
+
+.usage-bar-fill-rest {
+  background: rgba(140, 154, 176, 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {

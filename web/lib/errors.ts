@@ -25,6 +25,8 @@ const HINTS: Record<string, string> = {
   TIMEOUT: 'The D6 did not respond in time.',
   AUTH_FAILED: 'Pairing expired. Pair the D6 again.',
   PERMISSION_DENIED: 'Android denied the operation.',
+  NOTIFICATION_BLOCKED:
+    'Notifications for D6 Remote are turned off on the TV. Open the D6 Remote app once and allow notifications, then retry.',
 };
 
 export function errorMessage(result: CommandResultPayload): string {

@@ -82,6 +82,7 @@ data class StatePayload(
     val volume: VolumeState,
     val connection: ConnectionInfoPayload,
     val timestamp: Long,
+    val activity: ActivityStatePayload? = null,
 )
 
 data class GetStateData(
@@ -89,6 +90,7 @@ data class GetStateData(
     val device: DeviceInfoPayload,
     val connection: ConnectionInfoPayload,
     val timestamp: Long,
+    val activity: ActivityStatePayload? = null,
 )
 
 data class AppInfo(
@@ -99,6 +101,24 @@ data class AppInfo(
 
 data class AppsData(
     val apps: List<AppInfo>,
+)
+
+data class ForegroundAppPayload(
+    val packageName: String,
+    val label: String? = null,
+)
+
+data class UsagePayload(
+    val dayStart: Long,
+    val onMs: Long,
+    val restMs: Long,
+    val sessionStartedAt: Long? = null,
+)
+
+data class ActivityStatePayload(
+    val screenOn: Boolean,
+    val foreground: ForegroundAppPayload? = null,
+    val usage: UsagePayload,
 )
 
 data class CommandResultPayload(
@@ -138,6 +158,7 @@ object Actions {
     const val WAKE = "WAKE"
     const val SLEEP = "SLEEP"
     const val POWER_OFF = "POWER_OFF"
+    const val SHOW_NOTIFICATION = "SHOW_NOTIFICATION"
 
     val ALL: Set<String> = setOf(
         VOLUME_UP,
@@ -159,6 +180,7 @@ object Actions {
         WAKE,
         SLEEP,
         POWER_OFF,
+        SHOW_NOTIFICATION,
     )
 }
 

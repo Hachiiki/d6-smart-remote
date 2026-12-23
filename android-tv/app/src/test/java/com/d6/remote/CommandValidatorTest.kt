@@ -67,6 +67,46 @@ class CommandValidatorTest {
     }
 
     @Test
+    fun acceptsNotificationWithValidFields() {
+        val payload = JsonObject().apply {
+            addProperty("title", "Dinner's ready")
+            addProperty("message", "Come to the kitchen!")
+        }
+        val result = CommandValidator.validate(Actions.SHOW_NOTIFICATION, payload)
+        assertEquals(Actions.SHOW_NOTIFICATION, result.action)
+        assertEquals("Dinner's ready", result.payload!!.get("title").asString)
+    }
+
+    @Test
+    fun rejectsNotificationWithoutMessage() {
+        try {
+            CommandValidator.validate(
+                Actions.SHOW_NOTIFICATION,
+                JsonObject().apply { addProperty("title", "Only a title") },
+            )
+            fail("Expected CommandException")
+        } catch (error: CommandException) {
+            assertEquals("BAD_PAYLOAD", error.code)
+        }
+    }
+
+    @Test
+    fun rejectsOverlongNotificationMessage() {
+        try {
+            CommandValidator.validate(
+                Actions.SHOW_NOTIFICATION,
+                JsonObject().apply {
+                    addProperty("title", "Title")
+                    addProperty("message", "x".repeat(201))
+                },
+            )
+            fail("Expected CommandException")
+        } catch (error: CommandException) {
+            assertEquals("BAD_PAYLOAD", error.code)
+        }
+    }
+
+    @Test
     fun rejectsUnknownAction() {
         try {
             CommandValidator.validate("TELEPORT", null)

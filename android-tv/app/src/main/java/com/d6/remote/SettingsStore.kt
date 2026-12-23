@@ -41,6 +41,56 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_MUTED_BY_APP, value).apply()
         }
 
+    // ---- Screen usage tracking (written by ScreenTracker) ----
+
+    var usageDayStart: Long
+        get() = prefs.getLong(KEY_USAGE_DAY_START, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_USAGE_DAY_START, value).apply()
+        }
+
+    var usageOnMs: Long
+        get() = prefs.getLong(KEY_USAGE_ON_MS, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_USAGE_ON_MS, value).apply()
+        }
+
+    var usageRestMs: Long
+        get() = prefs.getLong(KEY_USAGE_REST_MS, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_USAGE_REST_MS, value).apply()
+        }
+
+    var usageScreenOn: Boolean
+        get() = prefs.getBoolean(KEY_USAGE_SCREEN_ON, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_USAGE_SCREEN_ON, value).apply()
+        }
+
+    var usageSessionStart: Long
+        get() = prefs.getLong(KEY_USAGE_SESSION_START, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_USAGE_SESSION_START, value).apply()
+        }
+
+    // ---- Update checker ----
+
+    var lastUpdateCheckMs: Long
+        get() = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, value).apply()
+        }
+
+    var latestKnownVersion: String?
+        get() = prefs.getString(KEY_LATEST_KNOWN_VERSION, null)
+        set(value) {
+            if (value == null) {
+                prefs.edit().remove(KEY_LATEST_KNOWN_VERSION).apply()
+            } else {
+                prefs.edit().putString(KEY_LATEST_KNOWN_VERSION, value).apply()
+            }
+        }
+
     fun resetIdentity() {
         prefs.edit()
             .remove(KEY_DEVICE_ID)
@@ -63,5 +113,12 @@ class SettingsStore(context: Context) {
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_VOLUME_BEFORE_MUTE = "volume_before_mute"
         const val KEY_MUTED_BY_APP = "muted_by_app"
+        const val KEY_USAGE_DAY_START = "usage_day_start"
+        const val KEY_USAGE_ON_MS = "usage_on_ms"
+        const val KEY_USAGE_REST_MS = "usage_rest_ms"
+        const val KEY_USAGE_SCREEN_ON = "usage_screen_on"
+        const val KEY_USAGE_SESSION_START = "usage_session_start"
+        const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+        const val KEY_LATEST_KNOWN_VERSION = "latest_known_version"
     }
 }

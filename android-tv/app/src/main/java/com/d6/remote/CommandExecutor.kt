@@ -15,9 +15,13 @@ import com.google.gson.JsonObject
  * No action reports success unless the relevant call was accepted (and, for
  * volume and launches, verified by reading state back).
  */
-class CommandExecutor(private val context: Context) {
+class CommandExecutor(
+    private val context: Context,
+    private val screenTracker: ScreenTracker,
+) {
     private val volume = VolumeController(context)
     private val launcher = AppLauncher(context)
+    private val notifier = TvNotifier(context)
 
     fun volumeState(): VolumeState = volume.state()
 
@@ -52,6 +56,13 @@ class CommandExecutor(private val context: Context) {
                     val packageName = validated.payload?.get("packageName")?.asString
                         ?: throw CommandException("BAD_PAYLOAD", "Missing packageName")
                     ok(launcher.launch(packageName))
+                }
+                Actions.SHOW_NOTIFICATION -> {
+                    val title = validated.payload?.get("title")?.asString
+                        ?: throw CommandException("BAD_PAYLOAD", "Missing title")
+                    val message = validated.payload?.get("message")?.asString
+                        ?: throw CommandException("BAD_PAYLOAD", "Missing message")
+                    notifier.show(title, message)
                 }
                 Actions.GET_STATE -> stateResult(connectionState, lastCommunicationAt)
                 Actions.WAKE -> {
@@ -188,6 +199,7 @@ class CommandExecutor(private val context: Context) {
     ): CommandResultPayload {
         val volumeState = volume.state()
         val device = DeviceInfo.get(context, connectionState, lastCommunicationAt)
+        val activity = screenTracker.snapshot()
         val data = JsonObject()
         data.add("volume", Protocol.gson.toJsonTree(volumeState))
         data.add("device", Protocol.gson.toJsonTree(device))
@@ -197,6 +209,7 @@ class CommandExecutor(private val context: Context) {
                 ConnectionInfoPayload(connectionState, lastCommunicationAt),
             ),
         )
+        data.add("activity", Protocol.gson.toJsonTree(activity))
         data.addProperty("timestamp", System.currentTimeMillis())
         return CommandResultPayload(success = true, message = "State", data = data)
     }

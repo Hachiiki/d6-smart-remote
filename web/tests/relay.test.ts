@@ -322,6 +322,99 @@ describe('relay pairing and routing', () => {
   });
 });
 
+describe('commands and activity state', () => {
+  async function pairAndConnect() {
+    const device = await connectDevice();
+    const paired = await pair(device.code);
+    const cookie = paired.cookie!.split(';')[0];
+    const client = await connectClient(cookie);
+    return { device, client };
+  }
+
+  it('routes a SHOW_NOTIFICATION command with a validated payload', async () => {
+    const { device, client } = await pairAndConnect();
+    client.ws.send(
+      serializeEnvelope(
+        'COMMAND',
+        { action: 'SHOW_NOTIFICATION', payload: { title: 'Dinner time', message: 'Come eat!' } },
+        'cmd-note',
+      ),
+    );
+    const command = await device.reader.waitFor('COMMAND');
+    expect(command.id).toBe('cmd-note');
+    expect(command.payload?.action).toBe('SHOW_NOTIFICATION');
+    expect(command.payload?.payload).toEqual({
+      title: 'Dinner time',
+      message: 'Come eat!',
+    });
+    device.ws.send(
+      serializeEnvelope(
+        'COMMAND_RESULT',
+        { success: true, message: 'Message shown on the TV' },
+        'cmd-note',
+      ),
+    );
+    const result = await client.reader.waitFor('COMMAND_RESULT');
+    expect(result.payload?.success).toBe(true);
+  });
+
+  it('rejects a SHOW_NOTIFICATION with a missing message without touching the device', async () => {
+    const { device, client } = await pairAndConnect();
+    client.ws.send(
+      serializeEnvelope(
+        'COMMAND',
+        { action: 'SHOW_NOTIFICATION', payload: { title: 'No message' } },
+        'cmd-bad-note',
+      ),
+    );
+    const result = await client.reader.waitFor('COMMAND_RESULT');
+    expect(result.payload?.success).toBe(false);
+    expect(result.payload?.code).toBe('BAD_PAYLOAD');
+    await expect(device.reader.waitFor('COMMAND', 500)).rejects.toThrow();
+  });
+
+  it('forwards a STATE with an activity snapshot to the browser', async () => {
+    const { device, client } = await pairAndConnect();
+    const now = Date.now();
+    device.ws.send(
+      serializeEnvelope('STATE', {
+        volume: { level: 5, max: 15, percent: 33, muted: false },
+        connection: { state: 'connected', lastCommunicationAt: now },
+        activity: {
+          screenOn: true,
+          foreground: { packageName: 'com.netflix.mediaclient', label: 'Netflix' },
+          usage: { dayStart: now - 3600_000, onMs: 123_000, restMs: 45_000, sessionStartedAt: now - 60_000 },
+        },
+        timestamp: now,
+      }),
+    );
+    const state = await client.reader.waitFor('STATE');
+    const activity = state.payload?.activity as {
+      screenOn: boolean;
+      foreground: { label: string };
+      usage: { onMs: number };
+    } | undefined;
+    expect(activity?.screenOn).toBe(true);
+    expect(activity?.foreground?.label).toBe('Netflix');
+    expect(activity?.usage?.onMs).toBe(123_000);
+  });
+
+  it('rejects a malformed activity snapshot', async () => {
+    const { device } = await pairAndConnect();
+    const now = Date.now();
+    device.ws.send(
+      serializeEnvelope('STATE', {
+        volume: { level: 5, max: 15, percent: 33, muted: false },
+        connection: { state: 'connected', lastCommunicationAt: now },
+        activity: { screenOn: 'yes', usage: null },
+        timestamp: now,
+      }),
+    );
+    const error = await device.reader.waitFor('ERROR');
+    expect(error.payload?.code).toBe('BAD_PAYLOAD');
+  });
+});
+
 describe('reconnection and pairing epochs', () => {
   it('reconnects a device with its token and keeps the browser session', async () => {
     const device = await connectDevice();

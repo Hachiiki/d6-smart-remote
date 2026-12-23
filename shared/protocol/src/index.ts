@@ -36,6 +36,7 @@ export const ACTIONS = [
   'WAKE',
   'SLEEP',
   'POWER_OFF',
+  'SHOW_NOTIFICATION',
 ] as const;
 
 export type ActionType = (typeof ACTIONS)[number];
@@ -134,6 +135,8 @@ export interface StatePayload {
     lastCommunicationAt?: number | null;
   };
   timestamp: number;
+  /** Present when the device supports activity reporting (app v1.1+). */
+  activity?: ActivityState;
 }
 
 export interface GetStateData extends StatePayload {
@@ -150,11 +153,40 @@ export interface AppsData {
   apps: AppInfo[];
 }
 
+/** The app currently in the foreground on the TV, when detectable. */
+export interface ForegroundApp {
+  packageName: string;
+  label?: string | null;
+}
+
+/** Screen-power and watch-time counters, reported by the device. */
+export interface UsageState {
+  /** Local-midnight epoch ms on the device that `onMs`/`restMs` count from. */
+  dayStart: number;
+  /** Accumulated screen-on time today, in ms. */
+  onMs: number;
+  /** Accumulated screen-off (rest) time today, in ms. */
+  restMs: number;
+  /** When the current on/rest session began (epoch ms), or null if unknown. */
+  sessionStartedAt: number | null;
+}
+
+/** Live activity snapshot: is the TV awake, what is running, how long used. */
+export interface ActivityState {
+  screenOn: boolean;
+  foreground: ForegroundApp | null;
+  usage: UsageState;
+}
+
 export interface DeviceStatusPayload {
   online: boolean;
   deviceId: string;
   deviceName?: string;
   lastSeen?: number | null;
+  /** Device app version, when connected (e.g. '1.1.0'). */
+  appVersion?: string | null;
+  /** Latest reported screen state, when known. */
+  screenOn?: boolean | null;
 }
 
 export interface ErrorPayload {
@@ -416,6 +448,12 @@ export function validateActionPayload(
       }
       return { packageName };
     }
+    case 'SHOW_NOTIFICATION': {
+      assertOnlyKeys(payload, ['title', 'message'], action);
+      const title = requireString(payload.title, 'title', 1, 80);
+      const message = requireString(payload.message, 'message', 1, 200);
+      return { title, message };
+    }
     default:
       throw new ProtocolError('UNKNOWN_ACTION', `Unknown action ${action}`);
   }
@@ -463,11 +501,74 @@ function assertVolume(value: unknown): VolumeState {
   return volume;
 }
 
+function assertUsage(value: unknown): UsageState {
+  if (!isRecord(value)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'usage must be an object');
+  }
+  assertOnlyKeys(value, ['dayStart', 'onMs', 'restMs', 'sessionStartedAt'], 'usage');
+  if (
+    !isFiniteInteger(value.dayStart) ||
+    !isFiniteInteger(value.onMs) ||
+    !isFiniteInteger(value.restMs)
+  ) {
+    throw new ProtocolError('BAD_PAYLOAD', 'usage counters must be integers');
+  }
+  if (value.dayStart < 0 || value.onMs < 0 || value.restMs < 0) {
+    throw new ProtocolError('BAD_PAYLOAD', 'usage counters are negative');
+  }
+  if (
+    value.sessionStartedAt !== undefined &&
+    value.sessionStartedAt !== null &&
+    !isFiniteInteger(value.sessionStartedAt)
+  ) {
+    throw new ProtocolError('BAD_PAYLOAD', 'sessionStartedAt must be an integer');
+  }
+  return {
+    dayStart: value.dayStart,
+    onMs: value.onMs,
+    restMs: value.restMs,
+    sessionStartedAt:
+      value.sessionStartedAt === undefined || value.sessionStartedAt === null
+        ? null
+        : (value.sessionStartedAt as number),
+  };
+}
+
+export function assertActivityState(value: unknown): ActivityState {
+  if (!isRecord(value)) {
+    throw new ProtocolError('BAD_PAYLOAD', 'activity must be an object');
+  }
+  assertOnlyKeys(value, ['screenOn', 'foreground', 'usage'], 'activity');
+  if (typeof value.screenOn !== 'boolean') {
+    throw new ProtocolError('BAD_PAYLOAD', 'screenOn must be a boolean');
+  }
+  let foreground: ForegroundApp | null = null;
+  if (value.foreground !== undefined && value.foreground !== null) {
+    if (!isRecord(value.foreground)) {
+      throw new ProtocolError('BAD_PAYLOAD', 'foreground must be an object');
+    }
+    assertOnlyKeys(value.foreground, ['packageName', 'label'], 'foreground');
+    const packageName = requireString(value.foreground.packageName, 'packageName', 1, 255);
+    if (!PACKAGE_PATTERN.test(packageName)) {
+      throw new ProtocolError('BAD_PAYLOAD', 'foreground.packageName has an invalid format');
+    }
+    foreground = { packageName };
+    if (value.foreground.label !== undefined && value.foreground.label !== null) {
+      foreground.label = requireString(value.foreground.label, 'foreground.label', 1, 80);
+    }
+  }
+  return {
+    screenOn: value.screenOn,
+    foreground,
+    usage: assertUsage(value.usage),
+  };
+}
+
 export function assertStatePayload(payload: unknown): StatePayload {
   if (!isRecord(payload)) {
     throw new ProtocolError('BAD_PAYLOAD', 'STATE payload must be an object');
   }
-  assertOnlyKeys(payload, ['volume', 'connection', 'timestamp'], 'STATE');
+  assertOnlyKeys(payload, ['volume', 'connection', 'timestamp', 'activity'], 'STATE');
   if (!isRecord(payload.connection)) {
     throw new ProtocolError('BAD_PAYLOAD', 'connection must be an object');
   }
@@ -483,7 +584,7 @@ export function assertStatePayload(payload: unknown): StatePayload {
   ) {
     throw new ProtocolError('BAD_PAYLOAD', 'lastCommunicationAt must be an integer');
   }
-  return {
+  const state: StatePayload = {
     volume: assertVolume(payload.volume),
     connection: {
       state: requireString(payload.connection.state, 'connection.state', 1, 64),
@@ -494,6 +595,10 @@ export function assertStatePayload(payload: unknown): StatePayload {
     },
     timestamp: payload.timestamp as number,
   };
+  if (payload.activity !== undefined && payload.activity !== null) {
+    state.activity = assertActivityState(payload.activity);
+  }
+  return state;
 }
 
 export function assertHeartbeatPayload(payload: unknown): HeartbeatPayload {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ActionType,
+  ActivityState,
   AppInfo,
   CommandResultPayload,
   DeviceInfo,
@@ -20,6 +21,7 @@ export interface UseRemoteResult {
   deviceName: string;
   volume: VolumeState | null;
   device: DeviceInfo | null;
+  activity: ActivityState | null;
   apps: AppInfo[];
   appsLoading: boolean;
   lastCommunication: number | null;
@@ -29,6 +31,10 @@ export interface UseRemoteResult {
   send: (
     action: ActionType,
     payload?: Record<string, unknown>,
+  ) => Promise<CommandResultPayload>;
+  sendNotification: (
+    title: string,
+    message: string,
   ) => Promise<CommandResultPayload>;
   setVolume: (percent: number) => void;
   refreshApps: () => void;
@@ -43,6 +49,7 @@ export function useRemote(): UseRemoteResult {
   const [deviceName, setDeviceName] = useState('D6');
   const [volume, setVolumeState] = useState<VolumeState | null>(null);
   const [device, setDevice] = useState<DeviceInfo | null>(null);
+  const [activity, setActivity] = useState<ActivityState | null>(null);
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [appsLoading, setAppsLoading] = useState(false);
   const [lastCommunication, setLastCommunication] = useState<number | null>(null);
@@ -87,6 +94,7 @@ export function useRemote(): UseRemoteResult {
         const data = result.data as unknown as GetStateData;
         if (data.volume) setVolumeState(data.volume);
         if (data.device) setDevice(data.device);
+        if (data.activity) setActivity(data.activity);
         if (typeof data.connection?.lastCommunicationAt === 'number') {
           setLastCommunication(data.connection.lastCommunicationAt);
         }
@@ -130,6 +138,11 @@ export function useRemote(): UseRemoteResult {
     [],
   );
 
+  const sendNotification = useCallback(
+    (title: string, message: string) => send('SHOW_NOTIFICATION', { title, message }),
+    [send],
+  );
+
   useEffect(() => {
     sendRef.current = send;
   }, [send]);
@@ -143,6 +156,7 @@ export function useRemote(): UseRemoteResult {
     setDeviceOnline(false);
     setVolumeState(null);
     setDevice(null);
+    setActivity(null);
     setApps([]);
     setLastCommunication(null);
   }, []);
@@ -175,6 +189,7 @@ export function useRemote(): UseRemoteResult {
       },
       onState: (payload) => {
         setVolumeState(payload.volume);
+        if (payload.activity) setActivity(payload.activity);
         if (typeof payload.connection?.lastCommunicationAt === 'number') {
           setLastCommunication(payload.connection.lastCommunicationAt);
         }
@@ -259,6 +274,7 @@ export function useRemote(): UseRemoteResult {
     deviceName,
     volume,
     device,
+    activity,
     apps,
     appsLoading,
     lastCommunication,
@@ -266,6 +282,7 @@ export function useRemote(): UseRemoteResult {
     pair,
     forget,
     send,
+    sendNotification,
     setVolume,
     refreshApps,
     refreshState,

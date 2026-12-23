@@ -1,22 +1,28 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, LogOut, Tv, WifiOff } from 'lucide-react';
+import { Loader2, LogOut, Signal, Tv, WifiOff } from 'lucide-react';
 import type { ActionType, AppInfo } from '@d6/protocol';
 import { useRemote } from '@/hooks/useRemote';
+import { useNow } from '@/hooks/useNow';
+import { liveActivity } from '@/lib/activity';
 import { errorMessage, errorFromUnknown } from '@/lib/errors';
 import { AppLauncher } from './AppLauncher';
 import { DeviceInfoCard } from './DeviceInfoCard';
+import { NotifyCard } from './NotifyCard';
+import { NowOnScreenCard } from './NowOnScreenCard';
 import { PairingScreen } from './PairingScreen';
 import { PowerSheet } from './PowerSheet';
+import { PowerStateCard } from './PowerStateCard';
 import { RemotePanel } from './RemotePanel';
 import { StatusPill } from './StatusPill';
 import { Toasts, type Toast } from './Toasts';
-import { VolumeCard } from './VolumeCard';
+import { UpdateCard } from './UpdateCard';
+import { UsageCard } from './UsageCard';
 
 function OfflineBanner() {
   return (
-    <div className="mb-4 flex items-start gap-3 rounded-2xl border border-warn/30 bg-warn/10 p-4">
+    <div className="glass mb-4 flex items-start gap-3 rounded-2xl border-warn/30 p-4 shadow-[0_0_40px_-16px_rgba(251,191,36,0.4)]">
       <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="text-sm leading-relaxed">
         <div className="font-medium text-warn">The D6 is offline</div>
@@ -31,10 +37,14 @@ function OfflineBanner() {
 
 export function RemoteApp() {
   const remote = useRemote();
+  const now = useNow(1_000);
   const [powerOpen, setPowerOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [launchingPackage, setLaunchingPackage] = useState<string | null>(null);
+  const [notifySending, setNotifySending] = useState(false);
   const toastId = useRef(0);
+
+  const activity = liveActivity(remote.activity, now);
 
   const pushToast = useCallback((message: string, tone: Toast['tone'] = 'info') => {
     const id = ++toastId.current;
@@ -97,6 +107,26 @@ export function RemoteApp() {
       setLaunchingPackage(null);
     },
     [launchingPackage, run],
+  );
+
+  const handleSendNotification = useCallback(
+    async (title: string, message: string) => {
+      if (notifySending) return;
+      setNotifySending(true);
+      try {
+        const result = await remote.sendNotification(title, message);
+        if (result.success) {
+          pushToast('Message sent to the TV', 'good');
+        } else {
+          pushToast(errorMessage(result), 'bad');
+        }
+      } catch (error) {
+        pushToast(errorFromUnknown(error), 'bad');
+      } finally {
+        setNotifySending(false);
+      }
+    },
+    [notifySending, pushToast, remote.sendNotification],
   );
 
   const handleWake = useCallback(() => {
@@ -206,60 +236,86 @@ export function RemoteApp() {
     <div className="min-h-screen">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-6 sm:pt-6">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-panel">
-            <Tv className="h-5 w-5 text-accent" />
+          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-accent/30 bg-gradient-to-br from-accent/20 to-violet/20 shadow-[0_0_28px_-10px_rgba(62,198,255,0.8)]">
+            <Tv className="h-5 w-5 text-accent" aria-hidden />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-fg">D6 Remote</div>
+            <div className="truncate text-sm font-semibold text-fg">
+              D6 <span className="text-gradient">Smart Remote</span>
+            </div>
             <div className="truncate text-xs text-muted">
               {remote.device?.model ?? remote.deviceName}
             </div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <StatusPill tone={status.tone}>{status.label}</StatusPill>
+          <StatusPill tone={status.tone} pulse={remote.relay === 'open'}>
+            {status.label}
+          </StatusPill>
           <button
             type="button"
             onClick={() => void handleForget()}
             aria-label="Forget this browser"
             title="Forget this browser"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-panel text-muted transition hover:text-fg"
+            className="glass flex h-9 w-9 items-center justify-center rounded-xl text-muted transition hover:text-fg"
           >
             <LogOut className="h-4 w-4" />
           </button>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-2 sm:px-6">
         {!remote.deviceOnline && <OfflineBanner />}
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
+        {/* Live status: what's playing, power state, today's usage. */}
+        <div className="mb-4 grid gap-4 lg:grid-cols-3">
+          <NowOnScreenCard
+            activity={activity}
+            apps={remote.apps}
+            deviceOnline={remote.deviceOnline}
+          />
+          <PowerStateCard
+            activity={activity}
+            deviceOnline={remote.deviceOnline}
+            onPowerOptions={() => setPowerOpen(true)}
+          />
+          <UsageCard activity={activity} deviceOnline={remote.deviceOnline} />
+        </div>
+
+        <div className="rule-gradient mb-4" aria-hidden />
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start">
           <div className="lg:sticky lg:top-6">
             <RemotePanel
               disabled={!remote.deviceOnline}
               volume={remote.volume}
               onCommand={handleCommand}
               onMute={handleMute}
+              onVolumeChange={handleVolumeChange}
               onPower={() => setPowerOpen(true)}
             />
+            <p className="mt-3 hidden items-center justify-center gap-1.5 text-[11px] text-muted lg:flex">
+              <Signal className="h-3 w-3" aria-hidden />
+              Every command is relayed end-to-end over an authenticated WebSocket.
+            </p>
           </div>
 
           <div className="space-y-4">
-            <VolumeCard
-              volume={remote.volume}
+            <NotifyCard
               disabled={!remote.deviceOnline}
-              onChange={handleVolumeChange}
-              onStep={handleCommand}
-              onMute={handleMute}
+              sending={notifySending}
+              onSend={handleSendNotification}
             />
             <AppLauncher
               apps={remote.apps}
               loading={remote.appsLoading}
               disabled={!remote.deviceOnline}
               launchingPackage={launchingPackage}
+              runningPackage={activity.foreground?.packageName ?? null}
               onLaunch={(app) => void handleLaunch(app)}
               onRefresh={() => void remote.refreshApps()}
             />
+            <UpdateCard appVersion={remote.device?.appVersion ?? null} />
             <DeviceInfoCard
               device={remote.device}
               deviceName={remote.deviceName}

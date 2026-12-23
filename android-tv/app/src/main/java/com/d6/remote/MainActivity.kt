@@ -23,6 +23,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity() {
     private lateinit var settings: SettingsStore
@@ -41,9 +43,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textOverlayStatus: TextView
     private lateinit var textWebUrl: TextView
     private lateinit var textLastCommunication: TextView
+    private lateinit var textUpdateStatus: TextView
+    private lateinit var textUpdateNotes: TextView
     private lateinit var editRelayUrl: EditText
     private lateinit var buttonNewCode: Button
     private lateinit var buttonReset: Button
+    private lateinit var buttonCheckUpdate: Button
+    private lateinit var buttonInstallUpdate: Button
+
+    private val updateBusy = AtomicBoolean(false)
+
+    @Volatile
+    private var pendingRelease: Updater.Release? = null
 
     private val statusListener = object : RemoteService.StatusListener {
         override fun onStateChanged(state: ConnectionState) {
@@ -88,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         setupClicks()
         requestNotificationPermission()
         updateUi()
+        maybeAutoCheckUpdates()
     }
 
     override fun onStart() {
@@ -134,7 +146,12 @@ class MainActivity : AppCompatActivity() {
         editRelayUrl = findViewById(R.id.edit_relay_url)
         buttonNewCode = findViewById(R.id.button_new_code)
         buttonReset = findViewById(R.id.button_reset)
+        textUpdateStatus = findViewById(R.id.text_update_status)
+        textUpdateNotes = findViewById(R.id.text_update_notes)
+        buttonCheckUpdate = findViewById(R.id.button_check_update)
+        buttonInstallUpdate = findViewById(R.id.button_install_update)
         editRelayUrl.setText(settings.relayUrl)
+        renderUpdateIntro()
     }
 
     private fun setupClicks() {
@@ -150,6 +167,8 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.button_overlay).setOnClickListener { openOverlaySettings() }
         findViewById<Button>(R.id.button_save_url).setOnClickListener { saveRelayUrl() }
+        buttonCheckUpdate.setOnClickListener { checkForUpdates(silent = false) }
+        buttonInstallUpdate.setOnClickListener { downloadAndInstall() }
         editRelayUrl.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 saveRelayUrl()
@@ -168,6 +187,135 @@ class MainActivity : AppCompatActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Auto-update from GitHub releases
+    // ------------------------------------------------------------------
+
+    private fun renderUpdateIntro() {
+        textUpdateStatus.text = getString(R.string.updates_current, BuildConfig.VERSION_NAME)
+        textUpdateNotes.visibility = android.view.View.GONE
+        buttonInstallUpdate.visibility = android.view.View.GONE
+    }
+
+    private fun maybeAutoCheckUpdates() {
+        val lastCheck = settings.lastUpdateCheckMs
+        if (lastCheck > 0 &&
+            System.currentTimeMillis() - lastCheck < Updater.AUTO_CHECK_INTERVAL_MS
+        ) {
+            // Show the cached result of the last automatic check, if any.
+            val known = settings.latestKnownVersion
+            if (known != null && Updater.isNewer(BuildConfig.VERSION_NAME, known)) {
+                buttonCheckUpdate.performClick()
+            }
+            return
+        }
+        checkForUpdates(silent = true)
+    }
+
+    private fun checkForUpdates(silent: Boolean) {
+        if (!updateBusy.compareAndSet(false, true)) return
+        buttonCheckUpdate.isEnabled = false
+        if (!silent) {
+            textUpdateStatus.text = getString(R.string.updates_checking)
+            textUpdateNotes.visibility = android.view.View.GONE
+            buttonInstallUpdate.visibility = android.view.View.GONE
+        }
+        Thread {
+            try {
+                val release = Updater.fetchLatest()
+                settings.lastUpdateCheckMs = System.currentTimeMillis()
+                runOnUiThread { renderUpdateCheck(release, silent) }
+            } catch (error: Exception) {
+                settings.lastUpdateCheckMs = System.currentTimeMillis()
+                runOnUiThread {
+                    if (!silent) {
+                        textUpdateStatus.text = getString(
+                            R.string.updates_check_failed,
+                            error.message ?: "network error",
+                        )
+                    } else {
+                        renderUpdateIntro()
+                    }
+                }
+            } finally {
+                updateBusy.set(false)
+                runOnUiThread { buttonCheckUpdate.isEnabled = true }
+            }
+        }.start()
+    }
+
+    private fun renderUpdateCheck(release: Updater.Release, silent: Boolean) {
+        if (Updater.isNewer(BuildConfig.VERSION_NAME, release.version)) {
+            pendingRelease = release
+            settings.latestKnownVersion = release.version
+            textUpdateStatus.text = getString(
+                R.string.updates_available,
+                release.version,
+                release.apkName,
+            )
+            if (!release.notes.isNullOrBlank()) {
+                textUpdateNotes.text = getString(R.string.updates_notes, release.notes)
+                textUpdateNotes.visibility = android.view.View.VISIBLE
+            }
+            buttonInstallUpdate.visibility = android.view.View.VISIBLE
+            buttonInstallUpdate.isEnabled = true
+        } else {
+            pendingRelease = null
+            settings.latestKnownVersion = release.version
+            textUpdateStatus.text = getString(R.string.updates_up_to_date, release.version)
+            textUpdateNotes.visibility = android.view.View.GONE
+            buttonInstallUpdate.visibility = android.view.View.GONE
+        }
+    }
+
+    private fun downloadAndInstall() {
+        val release = pendingRelease ?: return
+        if (!updateBusy.compareAndSet(false, true)) return
+        buttonInstallUpdate.isEnabled = false
+        textUpdateStatus.text = getString(R.string.updates_downloading, 0)
+        Thread {
+            try {
+                val directory = getExternalFilesDir("updates")
+                    ?: throw IllegalStateException("No writable storage")
+                val target = File(directory, "d6-remote-${release.version}.apk")
+                val apk = Updater.download(release, target) { percent ->
+                    runOnUiThread {
+                        textUpdateStatus.text = getString(R.string.updates_downloading, percent)
+                    }
+                }
+                when (Updater.install(this, apk)) {
+                    is Updater.InstallStep.NeedsInstallPermission -> {
+                        runOnUiThread {
+                            textUpdateStatus.text =
+                                getString(R.string.updates_install_permission_needed)
+                            Toast.makeText(
+                                this,
+                                R.string.updates_install_permission_needed,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                        Updater.openInstallPermissionSettings(this)
+                    }
+                    is Updater.InstallStep.InstallerLaunched -> {
+                        runOnUiThread {
+                            textUpdateStatus.text = getString(R.string.updates_downloaded)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    textUpdateStatus.text = getString(
+                        R.string.updates_download_failed,
+                        error.message ?: "network error",
+                    )
+                }
+            } finally {
+                updateBusy.set(false)
+                runOnUiThread { buttonInstallUpdate.isEnabled = true }
+            }
+        }.start()
     }
 
     private fun renderState(state: ConnectionState) {

@@ -33,6 +33,16 @@ object CommandValidator {
                     throw CommandException("BAD_PAYLOAD", "packageName has an invalid format")
                 }
             }
+            Actions.SHOW_NOTIFICATION -> {
+                val title = stringField(payload, "title")
+                if (title.length !in 1..80) {
+                    throw CommandException("BAD_PAYLOAD", "title must be 1-80 characters")
+                }
+                val message = stringField(payload, "message")
+                if (message.length !in 1..200) {
+                    throw CommandException("BAD_PAYLOAD", "message must be 1-200 characters")
+                }
+            }
             else -> {
                 if (payload != null && payload.size() > 0) {
                     throw CommandException("BAD_PAYLOAD", "$action does not accept a payload")

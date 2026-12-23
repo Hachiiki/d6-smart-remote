@@ -1,21 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Cpu, Tv } from 'lucide-react';
 import type { DeviceInfo } from '@d6/protocol';
 import type { RelayState } from '@/lib/remoteConnection';
 import { formatRelativeTime, shortId } from '@/lib/format';
+import { useNow } from '@/hooks/useNow';
 import { Panel } from './Panel';
-
-function Row({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-line/60 py-2.5 last:border-b-0 last:pb-0">
-      <dt className="shrink-0 text-xs uppercase tracking-wider text-muted">{label}</dt>
-      <dd className={`min-w-0 text-right text-sm text-fg ${mono ? 'font-mono text-xs' : ''}`}>
-        {value}
-      </dd>
-    </div>
-  );
-}
 
 interface DeviceInfoCardProps {
   device: DeviceInfo | null;
@@ -25,6 +15,17 @@ interface DeviceInfoCardProps {
   lastCommunication: number | null;
 }
 
+function Chip({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-line/60 bg-ink/40 px-3 py-2">
+      <dt className="text-[9px] uppercase tracking-[0.16em] text-muted">{label}</dt>
+      <dd className="mt-0.5 truncate text-xs font-medium text-fg/90" title={value}>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
 export function DeviceInfoCard({
   device,
   deviceName,
@@ -32,38 +33,33 @@ export function DeviceInfoCard({
   deviceOnline,
   lastCommunication,
 }: DeviceInfoCardProps) {
-  const [now, setNow] = useState(Date.now());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const now = useNow(5_000);
 
   const relayLabel =
     relay === 'open' ? 'Connected' : relay === 'connecting' ? 'Connecting…' : 'Reconnecting…';
 
   return (
-    <Panel title="Device">
-      <dl>
-        <Row label="Device" value={device?.model ?? deviceName} />
-        <Row
-          label="Android"
-          value={device ? `${device.androidVersion} (API ${device.sdkInt})` : '—'}
-        />
-        <Row label="App version" value={device?.appVersion ?? '—'} />
-        <Row label="Protocol" value={device ? `v${device.protocolVersion}` : '—'} />
-        <Row label="Device ID" value={shortId(device?.deviceId ?? '')} mono />
-        <Row label="Pairing" value="Paired to this browser" />
-        <Row label="Relay" value={relayLabel} />
-        <Row
-          label="D6 status"
-          value={deviceOnline ? 'Online' : 'Offline'}
-        />
-        <Row
-          label="Last communication"
-          value={formatRelativeTime(lastCommunication, now)}
-        />
+    <Panel
+      title="Device"
+      icon={<Tv className="h-3.5 w-3.5" aria-hidden />}
+      action={
+        <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+          <Cpu className="h-3 w-3" aria-hidden />
+          {device ? `Android ${device.androidVersion} · API ${device.sdkInt}` : '—'}
+        </span>
+      }
+    >
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Chip label="Device" value={device?.model ?? deviceName} />
+        <Chip label="App version" value={device?.appVersion ?? '—'} />
+        <Chip label="Protocol" value={device ? `v${device.protocolVersion}` : '—'} />
+        <Chip label="Device ID" value={shortId(device?.deviceId ?? '')} />
+        <Chip label="Relay" value={relayLabel} />
+        <Chip label="D6 status" value={deviceOnline ? 'Online' : 'Offline'} />
       </dl>
+      <p className="mt-3 text-[11px] text-muted">
+        Last communication with the D6: {formatRelativeTime(lastCommunication, now)}.
+      </p>
     </Panel>
   );
 }

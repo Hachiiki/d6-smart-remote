@@ -17,6 +17,7 @@ import {
   parseEnvelope,
   ProtocolError,
   serializeEnvelope,
+  type ActivityState,
   type DeviceStatusPayload,
   type Envelope,
   type TokenClaims,
@@ -57,6 +58,8 @@ interface DeviceConn {
   badMessages: number;
   limiter: RateLimiter;
   authTimer: NodeJS.Timeout | null;
+  /** Latest activity snapshot reported via STATE (screen state, usage). */
+  activity: ActivityState | null;
 }
 
 interface ClientConn {
@@ -266,6 +269,7 @@ export class Relay {
       badMessages: 0,
       limiter: new RateLimiter(120, 10_000),
       authTimer: null,
+      activity: null,
     };
     this.deviceSockets.add(conn);
 
@@ -486,6 +490,7 @@ export class Relay {
     try {
       const payload = assertStatePayload(envelope.payload);
       conn.lastSeen = this.now();
+      if (payload.activity) conn.activity = payload.activity;
       const text = serializeEnvelope('STATE', payload as unknown as Record<string, unknown>);
       for (const client of this.clients) {
         if (client.deviceId === conn.deviceId && client.epoch === conn.epoch) {
@@ -864,6 +869,8 @@ export class Relay {
         deviceId,
         deviceName: device?.deviceName ?? client.deviceName,
         lastSeen: device?.lastSeen ?? null,
+        appVersion: online ? (device?.appVersion ?? null) : null,
+        screenOn: online ? (device?.activity?.screenOn ?? null) : null,
       };
       this.send(
         client.ws,
@@ -881,6 +888,8 @@ export class Relay {
         deviceId: client.deviceId,
         deviceName: device?.deviceName ?? client.deviceName,
         lastSeen: device?.lastSeen ?? null,
+        appVersion: online ? (device?.appVersion ?? null) : null,
+        screenOn: online ? (device?.activity?.screenOn ?? null) : null,
       }),
     );
   }

@@ -22,95 +22,88 @@ interface RemotePanelProps {
   volume: VolumeState | null;
   onCommand: (action: ActionType) => void;
   onMute: () => void;
+  onVolumeChange: (percent: number) => void;
   onPower: () => void;
 }
 
+/**
+ * The physical-remote centerpiece: a circular D-pad inside a gradient halo,
+ * with the volume rail and the Home/Back/Power keys below it.
+ */
 export function RemotePanel({
   disabled,
   volume,
   onCommand,
   onMute,
+  onVolumeChange,
   onPower,
 }: RemotePanelProps) {
   const percent = volume?.percent ?? 0;
   const muted = volume?.muted ?? false;
 
+  const dpadClass = (label: string) =>
+    `dpad-button absolute flex h-14 w-14 items-center justify-center rounded-full text-fg disabled:opacity-40 disabled:pointer-events-none ${label}`;
+
   return (
-    <Panel
-      title="Remote"
-      action={
-        <span className="text-xs text-muted">
-          {muted ? 'Muted' : `${percent}%`}
-        </span>
-      }
-    >
-      <div className="remote-glow rounded-[2rem] p-4 sm:p-5">
-        <div className="mx-auto grid w-[252px] grid-cols-3 gap-2 sm:w-[288px] sm:gap-3">
-          <span />
-          <RemoteButton
-            icon={<ChevronUp className="h-7 w-7" />}
-            label="Navigate up"
-            showLabel={false}
-            size="lg"
-            shape="circle"
-            className="mx-auto h-16 w-16 !px-0 sm:h-[72px] sm:w-[72px]"
+    <Panel title="Remote" icon={<Power className="h-3.5 w-3.5" aria-hidden />}>
+      <div className="flex justify-center py-2">
+        {/* Gradient halo ring with the D-pad floating inside it. */}
+        <div className="dpad-ring relative h-[272px] w-[272px] rounded-full sm:h-[296px] sm:w-[296px]">
+          <div className="absolute inset-3 rounded-full bg-ink/80 shadow-[inset_0_0_40px_rgba(5,7,12,0.9)]" />
+
+          <button
+            type="button"
+            aria-label="Navigate up"
             disabled={disabled}
             onClick={() => onCommand('NAV_UP')}
-          />
-          <span />
-
-          <RemoteButton
-            icon={<ChevronLeft className="h-7 w-7" />}
-            label="Navigate left"
-            showLabel={false}
-            size="lg"
-            shape="circle"
-            className="mx-auto h-16 w-16 !px-0 sm:h-[72px] sm:w-[72px]"
+            className={`${dpadClass('left-1/2 top-2.5 -translate-x-1/2')}`}
+          >
+            <ChevronUp className="h-7 w-7" />
+          </button>
+          <button
+            type="button"
+            aria-label="Navigate left"
             disabled={disabled}
             onClick={() => onCommand('NAV_LEFT')}
-          />
-          <RemoteButton
-            label="OK"
-            showLabel={false}
-            variant="accent"
-            size="lg"
-            shape="circle"
-            className="mx-auto h-16 w-16 !px-0 text-base font-bold sm:h-[72px] sm:w-[72px]"
-            disabled={disabled}
-            onClick={() => onCommand('NAV_OK')}
+            className={`${dpadClass('left-2.5 top-1/2 -translate-y-1/2')}`}
           >
-            OK
-          </RemoteButton>
-          <RemoteButton
-            icon={<ChevronRight className="h-7 w-7" />}
-            label="Navigate right"
-            showLabel={false}
-            size="lg"
-            shape="circle"
-            className="mx-auto h-16 w-16 !px-0 sm:h-[72px] sm:w-[72px]"
+            <ChevronLeft className="h-7 w-7" />
+          </button>
+          <button
+            type="button"
+            aria-label="Navigate right"
             disabled={disabled}
             onClick={() => onCommand('NAV_RIGHT')}
-          />
-
-          <span />
-          <RemoteButton
-            icon={<ChevronDown className="h-7 w-7" />}
-            label="Navigate down"
-            showLabel={false}
-            size="lg"
-            shape="circle"
-            className="mx-auto h-16 w-16 !px-0 sm:h-[72px] sm:w-[72px]"
+            className={`${dpadClass('right-2.5 top-1/2 -translate-y-1/2')}`}
+          >
+            <ChevronRight className="h-7 w-7" />
+          </button>
+          <button
+            type="button"
+            aria-label="Navigate down"
             disabled={disabled}
             onClick={() => onCommand('NAV_DOWN')}
-          />
-          <span />
+            className={`${dpadClass('bottom-2.5 left-1/2 -translate-x-1/2')}`}
+          >
+            <ChevronDown className="h-7 w-7" />
+          </button>
+
+          <button
+            type="button"
+            aria-label="OK, select the focused item"
+            disabled={disabled}
+            onClick={() => onCommand('NAV_OK')}
+            className="dpad-ok absolute left-1/2 top-1/2 flex h-[86px] w-[86px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-lg font-bold tracking-wide disabled:opacity-40 disabled:pointer-events-none"
+          >
+            OK
+          </button>
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-5 grid grid-cols-3 gap-2">
         <RemoteButton
           icon={<Home className="h-5 w-5" />}
-          size="md"
+          size="sm"
           className="w-full"
           disabled={disabled}
           onClick={() => onCommand('NAV_HOME')}
@@ -119,7 +112,7 @@ export function RemotePanel({
         </RemoteButton>
         <RemoteButton
           icon={<ArrowLeft className="h-5 w-5" />}
-          size="md"
+          size="sm"
           className="w-full"
           disabled={disabled}
           onClick={() => onCommand('NAV_BACK')}
@@ -128,7 +121,7 @@ export function RemotePanel({
         </RemoteButton>
         <RemoteButton
           icon={<Power className="h-5 w-5" />}
-          size="md"
+          size="sm"
           variant="ghost"
           className="w-full"
           onClick={onPower}
@@ -137,39 +130,63 @@ export function RemotePanel({
         </RemoteButton>
       </div>
 
-      <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-2xl border border-line bg-panel-2 p-2">
-        <RemoteButton
-          icon={<Minus className="h-5 w-5" />}
-          label="Volume down"
-          showLabel={false}
-          size="sm"
-          disabled={disabled}
-          onClick={() => onCommand('VOLUME_DOWN')}
-        />
-        <div className="min-w-0 text-center">
-          <div className="text-xl font-semibold tabular-nums">{percent}%</div>
-          <div className="text-[10px] uppercase tracking-[0.18em] text-muted">
-            Volume
-          </div>
+      <div className="mt-3 rounded-2xl border border-line/80 bg-ink/50 p-3 backdrop-blur">
+        <div className="flex items-center gap-2">
+          <RemoteButton
+            icon={<Minus className="h-4 w-4" />}
+            label="Volume down"
+            showLabel={false}
+            size="sm"
+            shape="circle"
+            className="!h-9 !w-9 !px-0"
+            disabled={disabled}
+            onClick={() => onCommand('VOLUME_DOWN')}
+          />
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={percent}
+            onChange={(event) => onVolumeChange(Number(event.target.value))}
+            className="volume-range flex-1"
+            style={{ '--range-value': `${percent}%` } as React.CSSProperties}
+            aria-label="Volume level"
+            aria-valuetext={`${percent} percent${muted ? ', muted' : ''}`}
+            disabled={disabled}
+          />
+          <RemoteButton
+            icon={<Plus className="h-4 w-4" />}
+            label="Volume up"
+            showLabel={false}
+            size="sm"
+            shape="circle"
+            className="!h-9 !w-9 !px-0"
+            disabled={disabled}
+            onClick={() => onCommand('VOLUME_UP')}
+          />
+          <RemoteButton
+            icon={
+              muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />
+            }
+            label={muted ? 'Unmute' : 'Mute'}
+            showLabel={false}
+            size="sm"
+            shape="circle"
+            variant={muted ? 'accent' : 'default'}
+            pressed={muted}
+            className="!h-9 !w-9 !px-0"
+            disabled={disabled}
+            onClick={onMute}
+          />
         </div>
-        <RemoteButton
-          icon={<Plus className="h-5 w-5" />}
-          label="Volume up"
-          showLabel={false}
-          size="sm"
-          disabled={disabled}
-          onClick={() => onCommand('VOLUME_UP')}
-        />
-        <RemoteButton
-          icon={muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-          label={muted ? 'Unmute' : 'Mute'}
-          showLabel={false}
-          size="sm"
-          variant={muted ? 'accent' : 'default'}
-          pressed={muted}
-          disabled={disabled}
-          onClick={onMute}
-        />
+        <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
+          <span className="uppercase tracking-[0.18em]">Volume</span>
+          <span className="tabular-nums">
+            {volume ? `${volume.level} / ${volume.max}` : '—'}
+          </span>
+          <span className="font-semibold tabular-nums text-accent">{percent}%</span>
+        </div>
       </div>
 
       <p className="mt-4 text-center text-[11px] leading-relaxed text-muted">

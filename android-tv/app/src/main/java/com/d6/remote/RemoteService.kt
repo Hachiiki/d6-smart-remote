@@ -60,8 +60,11 @@ class RemoteService : Service() {
     private lateinit var secureStore: SecureStore
     private lateinit var commands: CommandExecutor
     private lateinit var relay: RelayClient
+    private lateinit var screenTracker: ScreenTracker
     private var volumePoll: Runnable? = null
     private var lastVolume: VolumeState? = null
+    private var lastActivitySignature: String? = null
+    private var lastStatePushAt = 0L
 
     @Volatile
     var connectionState: ConnectionState = ConnectionState.Idle
@@ -118,9 +121,11 @@ class RemoteService : Service() {
 
         settings = SettingsStore(this)
         secureStore = SecureStore(this)
-        commands = CommandExecutor(this)
+        screenTracker = ScreenTracker(this, settings, onChanged = { pushStateSoon() })
+        commands = CommandExecutor(this, screenTracker)
         relay = RelayClient(settings, secureStore, relayListener)
 
+        screenTracker.start()
         startVolumePolling()
         relay.connect()
     }
@@ -134,9 +139,13 @@ class RemoteService : Service() {
     override fun onDestroy() {
         relay.disconnect()
         stopVolumePolling()
+        screenTracker.stop()
         executor.shutdownNow()
         super.onDestroy()
     }
+
+    /** Latest activity snapshot for the UI of the TV app itself. */
+    fun activity(): ActivityStatePayload = screenTracker.snapshot()
 
     fun addListener(listener: StatusListener) {
         listeners.add(listener)
@@ -189,15 +198,27 @@ class RemoteService : Service() {
             override fun run() {
                 if (connectionState is ConnectionState.Connected) {
                     try {
+                        screenTracker.persistPeriodically()
+                        val activity = screenTracker.snapshot()
+                        val signature = activity.run {
+                            "${screenOn}|${foreground?.packageName ?: "-"}"
+                        }
+                        val activityChanged = signature != lastActivitySignature
+                        val periodicDue =
+                            System.currentTimeMillis() - lastStatePushAt >= 30_000
+
                         val volume = commands.volumeState()
-                        if (volume != lastVolume) {
+                        if (volume != lastVolume || activityChanged || periodicDue) {
                             lastVolume = volume
                             currentVolume = volume
+                            lastActivitySignature = signature
+                            lastStatePushAt = System.currentTimeMillis()
                             for (listener in listeners) listener.onVolumeChanged(volume)
                             relay.sendState(
                                 volume = volume,
                                 connectionState = connectionStateLabel(),
                                 lastCommunicationAt = lastCommunicationAt,
+                                activity = activity,
                             )
                         }
                     } catch (error: Exception) {
@@ -209,6 +230,32 @@ class RemoteService : Service() {
         }
         volumePoll = runnable
         handler.postDelayed(runnable, 2_000)
+    }
+
+    /** A screen transition just happened: push a fresh STATE without delay. */
+    private fun pushStateSoon() {
+        handler.post {
+            if (connectionState is ConnectionState.Connected) {
+                try {
+                    val volume = commands.volumeState()
+                    lastVolume = volume
+                    currentVolume = volume
+                    val activity = screenTracker.snapshot()
+                    lastActivitySignature = activity.run {
+                        "${screenOn}|${foreground?.packageName ?: "-"}"
+                    }
+                    lastStatePushAt = System.currentTimeMillis()
+                    relay.sendState(
+                        volume = volume,
+                        connectionState = connectionStateLabel(),
+                        lastCommunicationAt = lastCommunicationAt,
+                        activity = activity,
+                    )
+                } catch (error: Exception) {
+                    // Volume may be unavailable on some HDMI audio paths.
+                }
+            }
+        }
     }
 
     private fun stopVolumePolling() {

@@ -5,6 +5,8 @@
 
     <string name="notification_channel">D6 Remote</string>
     <string name="notification_channel_description">Keeps the D6 remote connection alive.</string>
+    <string name="messages_channel">Messages from the web remote</string>
+    <string name="messages_channel_description">Heads-up messages sent from the paired browser dashboard.</string>
 
     <string name="accessibility_label">D6 Remote Control</string>
     <string name="accessibility_summary">Lets the D6 Remote app send D-pad, Back and Home commands to the TV.</string>
@@ -33,6 +35,20 @@
 
     <string name="device_title">Device</string>
     <string name="device_info">Model: %1$s\nAndroid: %2$s (API %3$d)\nApp: %4$s\nDevice ID: %5$s</string>
+
+    <string name="updates_title">Updates</string>
+    <string name="updates_current">Installed: v%1$s · checking GitHub (Hachiiki/d6-smart-remote) automatically once a day.</string>
+    <string name="updates_checking">Checking GitHub for updates…</string>
+    <string name="updates_check_failed">Could not check for updates: %1$s</string>
+    <string name="updates_up_to_date">Up to date — v%1$s is the latest release.</string>
+    <string name="updates_available">Update available: v%1$s (%2$s)</string>
+    <string name="updates_notes">Release notes: %1$s</string>
+    <string name="button_check_update">Check for updates</string>
+    <string name="button_install_update">Download and update</string>
+    <string name="updates_downloading">Downloading the update… %1$d%%</string>
+    <string name="updates_downloaded">Downloaded. Confirm the install on the next screen.</string>
+    <string name="updates_install_permission_needed">One-time setup: allow D6 Remote to install unknown apps on the next screen, then tap Download and update again.</string>
+    <string name="updates_download_failed">Download failed: %1$s</string>
 
     <string name="accessibility_title">Accessibility service</string>
     <string name="accessibility_enabled">Enabled. D-pad, Back and Home commands are available.</string>

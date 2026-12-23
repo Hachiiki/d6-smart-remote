@@ -132,12 +132,18 @@ class RelayClient(
         }
     }
 
-    fun sendState(volume: VolumeState, connectionState: String, lastCommunicationAt: Long?) {
+    fun sendState(
+        volume: VolumeState,
+        connectionState: String,
+        lastCommunicationAt: Long?,
+        activity: ActivityStatePayload? = null,
+    ) {
         handler.post {
             val payload = StatePayload(
                 volume = volume,
                 connection = ConnectionInfoPayload(connectionState, lastCommunicationAt),
                 timestamp = System.currentTimeMillis(),
+                activity = activity,
             )
             socket?.send(Messages.envelope("STATE", payload = payload))
         }

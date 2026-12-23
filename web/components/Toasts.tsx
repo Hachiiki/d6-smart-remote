@@ -26,14 +26,14 @@ export function Toasts({
           toast.tone === 'good' ? CheckCircle2 : toast.tone === 'bad' ? AlertTriangle : Info;
         const tone =
           toast.tone === 'good'
-            ? 'border-good/40 text-good'
+            ? 'border-good/40 text-good shadow-[0_0_30px_-10px_rgba(61,220,151,0.6)]'
             : toast.tone === 'bad'
-              ? 'border-bad/40 text-bad'
-              : 'border-accent/40 text-accent';
+              ? 'border-bad/40 text-bad shadow-[0_0_30px_-10px_rgba(255,118,118,0.6)]'
+              : 'border-accent/40 text-accent shadow-[0_0_30px_-10px_rgba(62,198,255,0.6)]';
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-2xl border bg-panel/95 px-4 py-3 text-sm shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)] backdrop-blur ${tone}`}
+            className={`glass pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-2xl px-4 py-3 text-sm ${tone}`}
           >
             <Icon className="mt-0.5 h-4 w-4 shrink-0" />
             <p className="min-w-0 flex-1 leading-relaxed text-fg">{toast.message}</p>
