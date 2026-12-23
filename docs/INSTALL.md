@@ -79,8 +79,8 @@ RELAY_URL=wss://your-host.example.com/ws/device node scripts/d6-demo-device.js
    - Grant the notification permission when asked (needed for the
      foreground service).
    - In the app's **Permissions** section, choose **Display over other
-     apps** and allow it — this is what makes dashboard messages pop up as an
-     on-screen banner over whatever is playing.
+     apps** and allow it — this is what makes dashboard messages pop up as
+     an on-screen banner over whatever is playing.
    - The app shows connection status, the pairing code, volume, and device
      info.
    - If you did not bake a relay URL, scroll to the **Relay server** section,

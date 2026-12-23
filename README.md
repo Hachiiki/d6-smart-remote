@@ -109,7 +109,7 @@ Full walkthrough: [docs/INSTALL.md](docs/INSTALL.md).
 ## Continuous integration
 
 | Workflow | Trigger | What it does |
-| --- | --- |
+| --- | --- | --- |
 | `web-tests.yml` | push/PR touching `web/**` or `shared/**` | `npm ci`, typecheck, vitest (18 relay/protocol/security tests), `next build` |
 | `android-build.yml` | push/PR touching `android-tv/**` | `./gradlew assembleDebug testDebugUnitTest`, uploads `app-debug.apk` as an artifact |
 | `android-release.yml` | pushing a tag like `v1.0.0` | builds the APK and attaches it to a public GitHub Release |
