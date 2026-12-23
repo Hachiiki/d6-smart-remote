@@ -1,14 +1,19 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowUpRight, CheckCircle2, Download, Sparkles } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Download,
+  Loader2,
+  Sparkles,
+  TriangleAlert,
+} from 'lucide-react';
+import { isNewer } from '@/lib/version';
 import { Panel } from './Panel';
 
-const RELEASES_API = 'https://api.github.com/repos/Hachiiki/d6-smart-remote/releases/latest';
-const RELEASES_PAGE = 'https://github.com/Hachiiki/d6-smart-remote/releases';
-
 interface LatestRelease {
-  tag: string;
+  version: string;
   name: string;
   apkName: string;
   sizeBytes: number;
@@ -16,34 +21,18 @@ interface LatestRelease {
   notes: string;
 }
 
+type ReleaseLookup =
+  | { available: true; latest: LatestRelease }
+  | { available: false; reason: 'no_releases' | 'no_apk' | 'rate_limited' | 'github_unreachable' };
+
 type UpdateState =
   | { kind: 'loading' }
-  | { kind: 'error'; message: string }
-  | { kind: 'uptodate'; latest: string }
-  | { kind: 'available'; release: LatestRelease }
-  | { kind: 'unavailable' };
-
-function normalizeVersion(value: string): string {
-  return value.trim().replace(/^v/i, '');
-}
-
-/** Conservative numeric compare: [1,0,2] < [1,1,0]; junk → false. */
-function isNewer(current: string, candidate: string): boolean {
-  const a = normalizeVersion(current).split('.');
-  const b = normalizeVersion(candidate).split('.');
-  const numeric = (parts: string[]) =>
-    parts.every((part) => /^\d+$/.test(part)) ? parts.map(Number) : null;
-  const left = numeric(a);
-  const right = numeric(b);
-  if (!left || !right) return false;
-  const size = Math.max(left.length, right.length);
-  for (let index = 0; index < size; index += 1) {
-    const l = left[index] ?? 0;
-    const r = right[index] ?? 0;
-    if (l !== r) return r > l;
-  }
-  return false;
-}
+  | { kind: 'error' }
+  | { kind: 'no-release'; reason: 'no_releases' | 'no_apk' | 'rate_limited' | 'github_unreachable' }
+  | { kind: 'unknown'; latest: LatestRelease }
+  | { kind: 'uptodate'; latest: LatestRelease }
+  | { kind: 'available'; latest: LatestRelease }
+  | { kind: 'ahead'; latest: LatestRelease };
 
 function formatBytes(bytes: number): string {
   if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
@@ -51,63 +40,69 @@ function formatBytes(bytes: number): string {
   return `${bytes} B`;
 }
 
+function VersionChip({ label, value, tone }: { label: string; value: string; tone: 'accent' | 'good' | 'muted' }) {
+  const toneClass =
+    tone === 'good'
+      ? 'border-good/40 text-good'
+      : tone === 'accent'
+        ? 'border-accent/40 text-accent'
+        : 'border-line/80 text-muted';
+  return (
+    <span className="inline-flex items-baseline gap-1.5">
+      <span className="text-[10px] uppercase tracking-[0.14em] text-muted">{label}</span>
+      <span className={`rounded-md border bg-ink/60 px-1.5 py-0.5 font-mono text-[11px] ${toneClass}`}>
+        {value}
+      </span>
+    </span>
+  );
+}
+
+interface UpdateCardProps {
+  /** App version the TV reports; null when the TV is offline or pre-1.1. */
+  appVersion: string | null;
+  deviceOnline: boolean;
+}
+
 /**
  * Compares the app version reported by the TV with the project's latest
- * GitHub release, so the dashboard nags you to update the TV app.
+ * GitHub release (served by this relay's /api/release proxy), so the
+ * dashboard can tell whether the TV's APK is current.
  */
-export function UpdateCard({ appVersion }: { appVersion: string | null }) {
+export function UpdateCard({ appVersion, deviceOnline }: UpdateCardProps) {
   const [state, setState] = useState<UpdateState>({ kind: 'loading' });
 
-  const check = useCallback(async () => {
+  const check = useCallback(async (refresh: boolean) => {
     setState({ kind: 'loading' });
     try {
-      const response = await fetch(RELEASES_API, {
-        headers: { Accept: 'application/vnd.github+json' },
+      const response = await fetch(`/api/release${refresh ? '?refresh=1' : ''}`, {
         cache: 'no-store',
       });
       if (!response.ok) {
-        setState({ kind: 'error', message: `GitHub returned HTTP ${response.status}` });
+        setState({ kind: 'error' });
         return;
       }
-      const release = (await response.json()) as {
-        tag_name?: string;
-        name?: string;
-        html_url?: string;
-        body?: string;
-        assets?: Array<{
-          name?: string;
-          size?: number;
-          browser_download_url?: string;
-        }>;
-      };
-      const tag = release.tag_name;
-      const apk = (release.assets ?? []).find((asset) =>
-        asset.name?.toLowerCase().endsWith('.apk'),
-      );
-      if (!tag || !apk?.browser_download_url) {
-        setState({ kind: 'unavailable' });
+      const lookup = (await response.json()) as ReleaseLookup;
+      if (!lookup.available) {
+        setState({ kind: 'no-release', reason: lookup.reason });
         return;
       }
-      const latest: LatestRelease = {
-        tag: normalizeVersion(tag),
-        name: release.name ?? tag,
-        apkName: apk.name ?? 'app-debug.apk',
-        sizeBytes: apk.size ?? 0,
-        pageUrl: release.html_url ?? RELEASES_PAGE,
-        notes: (release.body ?? '').trim(),
-      };
-      if (appVersion && isNewer(appVersion, latest.tag)) {
-        setState({ kind: 'available', release: latest });
+      const latest = lookup.latest;
+      if (!appVersion) {
+        setState({ kind: 'unknown', latest });
+      } else if (isNewer(appVersion, latest.version)) {
+        setState({ kind: 'available', latest });
+      } else if (isNewer(latest.version, appVersion)) {
+        setState({ kind: 'ahead', latest });
       } else {
-        setState({ kind: 'uptodate', latest: latest.tag });
+        setState({ kind: 'uptodate', latest });
       }
     } catch {
-      setState({ kind: 'error', message: 'Could not reach GitHub from this browser' });
+      setState({ kind: 'error' });
     }
   }, [appVersion]);
 
   useEffect(() => {
-    void check();
+    void check(false);
   }, [check]);
 
   return (
@@ -117,7 +112,7 @@ export function UpdateCard({ appVersion }: { appVersion: string | null }) {
       action={
         <button
           type="button"
-          onClick={() => void check()}
+          onClick={() => void check(true)}
           className="rounded-lg px-2 py-1 text-[11px] font-medium text-muted transition hover:bg-panel-2 hover:text-fg"
         >
           Recheck
@@ -125,28 +120,59 @@ export function UpdateCard({ appVersion }: { appVersion: string | null }) {
       }
     >
       {state.kind === 'loading' && (
-        <p className="text-sm text-muted">Checking GitHub releases…</p>
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          Checking GitHub releases…
+        </p>
       )}
 
       {state.kind === 'error' && (
         <p className="text-sm leading-relaxed text-warn/90">
-          {state.message} — the TV app still checks on its own.
+          Couldn&apos;t check for updates right now — the TV app still checks on
+          its own once a day.
         </p>
       )}
 
-      {state.kind === 'unavailable' && (
+      {state.kind === 'no-release' && (
         <p className="text-sm leading-relaxed text-muted">
-          The latest release has no APK attached yet.
+          {state.reason === 'no_releases'
+            ? 'No releases published on GitHub yet — the dashboard will notice the first one.'
+            : state.reason === 'no_apk'
+              ? 'The latest release has no APK attached yet.'
+              : state.reason === 'rate_limited'
+                ? 'GitHub rate-limited this server IP; try Recheck in a few minutes.'
+                : 'GitHub could not be reached from the relay server.'}
         </p>
+      )}
+
+      {state.kind === 'unknown' && (
+        <div className="flex items-start gap-2.5">
+          <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-warn" aria-hidden />
+          <div className="min-w-0 text-sm leading-relaxed">
+            <p className="text-fg/90">
+              Latest release is <span className="font-mono text-accent">v{state.latest.version}</span>
+              , but the TV version is unknown{deviceOnline ? '' : ' (the D6 is offline)'}.
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Reconnect the TV to compare its APK against GitHub.
+            </p>
+          </div>
+        </div>
       )}
 
       {state.kind === 'uptodate' && (
         <div className="flex items-start gap-2.5">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-good" aria-hidden />
-          <p className="text-sm leading-relaxed text-fg/90">
-            The TV app is up to date{appVersion ? ` — v${appVersion}` : ''} (latest
-            release: v{state.latest}).
-          </p>
+          <div className="min-w-0 text-sm leading-relaxed">
+            <p className="text-fg/90">
+              The TV APK is up to date — v{appVersion} matches the latest
+              release.
+            </p>
+            <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+              <VersionChip label="TV" value={`v${appVersion ?? '?'}`} tone="good" />
+              <VersionChip label="GitHub" value={`v${state.latest.version}`} tone="muted" />
+            </p>
+          </div>
         </div>
       )}
 
@@ -156,16 +182,20 @@ export function UpdateCard({ appVersion }: { appVersion: string | null }) {
           <div className="min-w-0 text-sm leading-relaxed">
             <p className="text-fg">
               <span className="font-semibold text-gradient">
-                Update available: {state.release.name}
-              </span>
-              {appVersion ? ` (the TV runs v${appVersion})` : null}
+                Update available: v{state.latest.version}
+              </span>{' '}
+              — the TV still runs v{appVersion}.
             </p>
-            <p className="mt-1 text-xs text-muted">
-              Open D6 Remote on the TV — the Updates card downloads and installs{' '}
-              {state.release.apkName} ({formatBytes(state.release.sizeBytes)}) with one
-              tap — or{' '}
+            <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+              <VersionChip label="TV" value={`v${appVersion ?? '?'}`} tone="muted" />
+              <VersionChip label="GitHub" value={`v${state.latest.version}`} tone="accent" />
+            </p>
+            <p className="mt-1.5 text-xs text-muted">
+              Open D6 Remote on the TV — its Updates card downloads{' '}
+              {state.latest.apkName} ({formatBytes(state.latest.sizeBytes)}) and installs
+              it with one confirmation — or{' '}
               <a
-                href={state.release.pageUrl}
+                href={state.latest.pageUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-0.5 font-medium text-accent underline-offset-2 hover:underline"
@@ -174,6 +204,22 @@ export function UpdateCard({ appVersion }: { appVersion: string | null }) {
                 <ArrowUpRight className="h-3 w-3" aria-hidden />
               </a>
               .
+            </p>
+          </div>
+        </div>
+      )}
+
+      {state.kind === 'ahead' && (
+        <div className="flex items-start gap-2.5">
+          <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-violet" aria-hidden />
+          <div className="min-w-0 text-sm leading-relaxed">
+            <p className="text-fg/90">
+              The TV runs v{appVersion}, ahead of the latest GitHub release
+              (v{state.latest.version}) — probably a side-loaded build.
+            </p>
+            <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+              <VersionChip label="TV" value={`v${appVersion ?? '?'}`} tone="accent" />
+              <VersionChip label="GitHub" value={`v${state.latest.version}`} tone="muted" />
             </p>
           </div>
         </div>

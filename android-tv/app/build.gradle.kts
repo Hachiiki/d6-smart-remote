@@ -18,8 +18,8 @@ android {
         applicationId = "com.d6.remote"
         minSdk = 26
         targetSdk = 33
-        versionCode = 4
-        versionName = "1.1.0"
+        versionCode = 5
+        versionName = "1.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "RELAY_WS_URL", "\"$escapedRelayUrl\"")
         buildConfigField("int", "PROTOCOL_VERSION", "1")

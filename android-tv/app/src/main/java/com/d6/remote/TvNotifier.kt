@@ -8,15 +8,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 /**
- * Shows a message from the paired browser as a heads-up notification on the
- * TV. Android TV renders heads-up notifications at the top of the screen, so
- * this is the closest a third-party APK can get to "pause the video and show
- * my text". The notification times out on its own so it can never linger.
+ * Delivers a message from the paired browser to the TV screen.
+ *
+ * Delivery is overlay-first: when the screen is on and "Display over other
+ * apps" is allowed, TvBanner draws the message over whatever is playing.
+ * That is the only path guaranteed to be visible, because many D6-class
+ * sticks run firmware whose SystemUI never renders heads-up notifications.
+ * The system notification is kept as a fallback (it works on certified
+ * Android TV) and every result message says honestly what happened.
  */
 class TvNotifier(private val context: Context) {
     companion object {
@@ -27,8 +32,40 @@ class TvNotifier(private val context: Context) {
         private var nextId: Int = BASE_NOTIFICATION_ID
     }
 
-    /** Posts the notification or fails honestly with a protocol result code. */
+    private val banner = TvBanner(context)
+    private val powerManager =
+        context.getSystemService(Context.POWER_SERVICE) as PowerManager
+
+    /** Posts the message or fails honestly with a protocol result code. */
     fun show(title: String, message: String): CommandResultPayload {
+        val screenOn = powerManager.isInteractive
+
+        // Preferred path: our own banner over the current app.
+        if (screenOn && banner.tryShow(title, message)) {
+            return CommandResultPayload(success = true, message = "Message shown on the TV")
+        }
+
+        // Fallback path: a system heads-up notification. On certified
+        // Android TV this pops up; on uncertified sticks it may render
+        // nowhere, so the result message tells the user which case applies.
+        postNotification(title, message)
+        val outcome = when {
+            !screenOn ->
+                "The TV screen is off; the message was posted as a notification"
+            banner.canDraw() ->
+                "The on-screen banner could not open; posted as a system notification instead"
+            else ->
+                "Sent as a system notification — on the TV, open D6 Remote and allow " +
+                    "'Display over other apps' so messages pop up on screen"
+        }
+        return CommandResultPayload(success = true, message = outcome)
+    }
+
+    /**
+     * Posts the system notification. Throws CommandException with
+     * NOTIFICATION_BLOCKED when Android would silently drop it.
+     */
+    private fun postNotification(title: String, message: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -79,7 +116,6 @@ class TvNotifier(private val context: Context) {
                 "Android refused to show the notification: ${error.message}",
             )
         }
-        return CommandResultPayload(success = true, message = "Message shown on the TV")
     }
 
     private fun createChannel(manager: NotificationManagerCompat) {

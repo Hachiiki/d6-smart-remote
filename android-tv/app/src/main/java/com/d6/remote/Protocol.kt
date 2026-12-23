@@ -71,6 +71,8 @@ data class DeviceInfoPayload(
     val deviceId: String,
     val connectionState: String,
     val lastCommunicationAt: Long? = null,
+    /** When true, TV messages pop up as an on-screen banner (overlay allowed). */
+    val canDrawOverlays: Boolean? = null,
 )
 
 data class ConnectionInfoPayload(

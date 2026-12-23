@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { BellRing, Loader2, Send } from 'lucide-react';
+import { BellRing, CircleCheck, Loader2, Send, TriangleAlert } from 'lucide-react';
 import { Panel } from './Panel';
 import { RemoteButton } from './RemoteButton';
 
@@ -9,6 +9,8 @@ interface NotifyCardProps {
   disabled: boolean;
   sending: boolean;
   onSend: (title: string, message: string) => void;
+  /** TV reports this via device info: overlay allowed = banner will show. */
+  bannerReady: boolean | null;
 }
 
 const PRESETS = [
@@ -21,10 +23,12 @@ const MAX_TITLE = 80;
 const MAX_MESSAGE = 200;
 
 /**
- * Sends a custom heads-up notification straight to the TV screen — the
- * browser's way of talking back to the living room.
+ * Sends a custom message straight to the TV screen — the browser's way of
+ * talking back to the living room. The TV app draws it as an on-screen
+ * banner over whatever is playing (once "Display over other apps" is
+ * allowed on the TV); a system notification is the fallback.
  */
-export function NotifyCard({ disabled, sending, onSend }: NotifyCardProps) {
+export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCardProps) {
   const [title, setTitle] = useState('Message from your remote');
   const [message, setMessage] = useState('');
 
@@ -42,7 +46,19 @@ export function NotifyCard({ disabled, sending, onSend }: NotifyCardProps) {
       title="Message the TV"
       icon={<BellRing className="h-3.5 w-3.5" aria-hidden />}
       action={
-        <span className="text-[11px] text-muted">heads-up notification</span>
+        bannerReady === null ? (
+          <span className="text-[11px] text-muted">on-screen banner</span>
+        ) : bannerReady ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-good">
+            <CircleCheck className="h-3 w-3" aria-hidden />
+            banner ready
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warn">
+            <TriangleAlert className="h-3 w-3" aria-hidden />
+            needs setup
+          </span>
+        )
       }
     >
       <form onSubmit={submit} className="space-y-2.5">
@@ -122,6 +138,15 @@ export function NotifyCard({ disabled, sending, onSend }: NotifyCardProps) {
           ))}
         </div>
       </div>
+
+      {bannerReady === false && (
+        <p className="mt-3 rounded-xl border border-warn/25 bg-warn/5 px-3 py-2.5 text-[11px] leading-relaxed text-warn/90">
+          One-time setup so messages pop up over anything playing: on the TV,
+          open the D6 Remote app → <span className="font-medium">Display over other apps</span>{' '}
+          → Allow. Until then, messages are sent as system notifications,
+          which some TV sticks never display.
+        </p>
+      )}
     </Panel>
   );
 }

@@ -3,6 +3,7 @@ package com.d6.remote
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 
 object DeviceInfo {
     fun get(
@@ -37,6 +38,7 @@ object DeviceInfo {
             deviceId = SettingsStore(context).deviceId,
             connectionState = connectionState,
             lastCommunicationAt = lastCommunicationAt,
+            canDrawOverlays = Settings.canDrawOverlays(context),
         )
     }
 }

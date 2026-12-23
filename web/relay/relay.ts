@@ -23,6 +23,7 @@ import {
   type TokenClaims,
 } from '@d6/protocol';
 import { RateLimiter } from './rate-limit';
+import { lookupLatestRelease } from './release';
 import { TokenService } from './tokens';
 
 export interface RelayLogger {
@@ -110,6 +111,8 @@ export class Relay {
   private readonly pendingByDevice = new Map<string, string>();
   private readonly pairingLimiter = new RateLimiter(10, 60_000);
   private readonly globalPairingLimiter = new RateLimiter(200, 60_000);
+  /** Forced (?refresh=1) release lookups bypass the cache; keep them rare. */
+  private readonly releaseRefreshLimiter = new RateLimiter(5, 60_000);
 
   private readonly wss: WebSocketServer;
   private readonly sweepTimer: NodeJS.Timeout;
@@ -187,6 +190,32 @@ export class Relay {
         this.clearCookie(res);
         this.sendJson(res, 200, { ok: true });
         return true;
+      case '/api/release': {
+        if (req.method !== 'GET') {
+          this.methodNotAllowed(res, 'GET');
+          return true;
+        }
+        const refresh =
+          url.searchParams.get('refresh') === '1' &&
+          this.releaseRefreshLimiter.allow('global');
+        res.setHeader(
+          'Cache-Control',
+          refresh ? 'no-store' : 'public, max-age=300',
+        );
+        void lookupLatestRelease(refresh).then(
+          (result) => {
+            if (!res.writableEnded) this.sendJson(res, 200, result);
+          },
+          () => {
+            if (!res.writableEnded) {
+              this.sendJson(res, 502, {
+                error: { code: 'RELEASE_LOOKUP_FAILED', message: 'Failed to reach GitHub' },
+              });
+            }
+          },
+        );
+        return true;
+      }
       default:
         this.sendJson(res, 404, {
           error: { code: 'NOT_FOUND', message: 'Unknown API route' },

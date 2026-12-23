@@ -305,6 +305,7 @@ export function RemoteApp() {
               disabled={!remote.deviceOnline}
               sending={notifySending}
               onSend={handleSendNotification}
+              bannerReady={remote.device?.canDrawOverlays ?? null}
             />
             <AppLauncher
               apps={remote.apps}
@@ -315,7 +316,10 @@ export function RemoteApp() {
               onLaunch={(app) => void handleLaunch(app)}
               onRefresh={() => void remote.refreshApps()}
             />
-            <UpdateCard appVersion={remote.device?.appVersion ?? null} />
+            <UpdateCard
+              appVersion={remote.device?.appVersion ?? null}
+              deviceOnline={remote.deviceOnline}
+            />
             <DeviceInfoCard
               device={remote.device}
               deviceName={remote.deviceName}
