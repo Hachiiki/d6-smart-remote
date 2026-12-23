@@ -44,10 +44,10 @@ undocumented device behaviour.
 | `WELCOME` | relay → device | `{ serverTime }` — authenticated, connection accepted |
 | `COMMAND` | relay → device | `{ action, payload? }` (correlated by `id`) |
 | `COMMAND_RESULT` | device → relay | `{ success, message, code?, data? }` (same `id`) |
-| `STATE` | device → relay | `{ volume, connection, timestamp }` — pushed state updates |
+| `STATE` | device → relay | `{ volume, connection, timestamp, activity? }` — pushed state updates; `activity` (app v1.1+) carries `{ screenOn, foreground: { packageName, label? } | null, usage: { dayStart, onMs, restMs, sessionStartedAt } }` |
 | `HEARTBEAT` | both ways | `{ ts }` every ~20 s |
 | `HEARTBEAT_ACK` | both ways | `{ ts }` |
-| `DEVICE_STATUS` | relay → browser | `{ online, deviceId, deviceName?, lastSeen? }` |
+| `DEVICE_STATUS` | relay → browser | `{ online, deviceId, deviceName?, lastSeen?, appVersion?, screenOn? }` |
 | `ERROR` | relay → device/browser | `{ code, message, fatal? }` |
 
 ## Commands (browser → device)
@@ -60,28 +60,43 @@ undocumented device behaviour.
 | `NAV_UP/DOWN/LEFT/RIGHT/OK/BACK/HOME` | – | D-pad via `AccessibilityService` |
 | `GET_APPS` | – | leanback/launcher apps with icons (base64 WebP) |
 | `LAUNCH_APP` | `{ packageName }` | verifies the launch; honest failure codes |
-| `GET_STATE` | – | volume + connection + device info snapshot |
+| `GET_STATE` | – | volume + connection + device info snapshot, plus the `activity` block |
+| `SHOW_NOTIFICATION` | `{ title: 1–80, message: 1–200 }` | shows the message on the TV as an on-screen banner when "Display over other apps" is allowed; otherwise posts a heads-up notification (Android 13+ needs the notification permission) — fails with `NOTIFICATION_BLOCKED` when notifications are disabled |
 | `WAKE` | – | screen/CPU wake via wake lock |
 | `SLEEP`, `POWER_OFF` | – | **always fail** with `SLEEP_REQUIRES_SYSTEM` / `POWER_OFF_REQUIRES_SYSTEM` — a normal APK cannot do these |
 
 `COMMAND_RESULT.data` carries per-command extras: `GET_VOLUME`/`SET_VOLUME`
-etc. return `{ volume: { level, max, percent, muted } }`; `GET_APPS` returns
+return `{ volume: { level, max, percent, muted } }`; `GET_APPS` returns
 `{ apps: [{ packageName, label, icon? }] }`; `GET_STATE` returns
-`{ volume, connection, device, timestamp }`.
+`{ volume, connection, device, activity, timestamp }` where `activity` is the
+same live block as in `STATE`.
+
+The device pushes a `STATE` whenever the volume changes, the screen turns on
+or off, the foreground app changes, or every ~30 s so usage counters stay
+fresh. Browsers add the still-running session locally, so the numbers tick
+without extra traffic.
 
 ## Result and error codes
 
 Device-side result codes (in `COMMAND_RESULT.code`):
 
 `ACCESSIBILITY_NOT_ENABLED`, `ACTION_FAILED`, `APP_NOT_FOUND`,
-`LAUNCH_NOT_CONFIRMED`, `PERMISSION_DENIED`, `POWER_OFF_REQUIRES_SYSTEM`,
-`SLEEP_REQUIRES_SYSTEM`, `UNSUPPORTED`, `VOLUME_UNAVAILABLE`
+`LAUNCH_NOT_CONFIRMED`, `NAV_NO_WINDOW`, `NAV_NO_FOCUS`, `NOTIFICATION_BLOCKED`,
+`PERMISSION_DENIED`, `POWER_OFF_REQUIRES_SYSTEM`, `SLEEP_REQUIRES_SYSTEM`,
+`UNSUPPORTED`, `VOLUME_UNAVAILABLE`
 
 Relay error codes (in `ERROR.code` and HTTP error bodies):
 
 `AUTH_TIMEOUT`, `AUTH_FAILED`, `ALREADY_AUTHENTICATED`, `NOT_AUTHENTICATED`,
 `NOT_PAIRED`, `DEVICE_ALREADY_CONNECTED`, `DEVICE_OFFLINE`, `DUPLICATE_ID`,
 `TIMEOUT`, `ORIGIN_DENIED`, `NOT_FOUND`, `UNEXPECTED_TYPE`
+
+Token semantics: a `HELLO` carrying a valid token always supersedes any stale
+connection registered for the same device id (the stale socket is closed with
+code 4000). `DEVICE_ALREADY_CONNECTED` is only ever sent to an *unpaired*
+`PAIR_REQUEST` that collides with a live paired socket. Devices must treat only
+`AUTH_FAILED` / `AUTH_TIMEOUT` as "token is dead" — any other error or 1008
+close must leave the stored token intact.
 
 Protocol validation codes: `BAD_JSON`, `BAD_ENVELOPE`, `BAD_PAYLOAD`,
 `UNKNOWN_TYPE`, `UNKNOWN_ACTION`, `UNSUPPORTED_VERSION`.

@@ -9,9 +9,9 @@ extends that to the project itself.
 | Part | Status |
 | --- | --- |
 | Wire protocol (`shared/protocol`) | Unit-tested (validation, fuzzing, closed-schema rejection) |
-| Relay (pairing, epochs, rate limits, origin checks) | 13 unit tests pass; production build passes |
-| Web dashboard | Typechecked; full remote UI exercised end-to-end against a live relay using `scripts/d6-demo-device.js` (volume, apps, navigation, pairing) |
-| Android app build | `assembleDebug` compiles; unit tests pass (protocol, validator, pairing code, backoff) |
+| Relay (pairing, epochs, rate limits, origin checks) | 18 unit tests pass; production build passes |
+| Web dashboard | Typechecked; full remote UI exercised end-to-end against a live relay using `scripts/d6-demo-device.js` (volume, apps, navigation, pairing, TV notifications, live activity cards) |
+| Android app build | `assembleDebug` compiles; unit tests pass (protocol, validator, pairing code, backoff, updater parsing/version compare) |
 | **Android app on physical D6 hardware** | **Not yet verified.** Everything below marked "requires hardware verification" |
 
 ## Things a normal APK cannot do (by design)
@@ -31,8 +31,13 @@ These fail with explicit codes; they are not bugs:
   level back; if the stick exposes fixed volume (HDMI-CEC volume owned by the
   TV), commands return `VOLUME_UNAVAILABLE` instead of lying. Whether a given
   D6 behaves this way **must be checked on the real device**.
-- **Navigation**: D-pad injection goes through an `AccessibilityService`,
-  which the user must enable manually. Behaviour inside specific apps
+- **Navigation**: on Android 13+ the D-pad is injected as global actions
+  through an `AccessibilityService`; on older firmware (most D6-class sticks
+  run Android 9–11) directions are driven through the window's focus tree —
+  find the focused item, move focus to the next focusable neighbour,
+  click it for OK. This works in D-pad-designed UIs (launchers, settings,
+  standard leanback apps); video surfaces and games may honestly fail with
+  `NAV_NO_FOCUS`. Behaviour inside specific apps
   (Netflix DRM screens, vendor launchers) needs on-device testing.
 - **App launcher**: lists LEANBACK_LAUNCHER/LAUNCHER apps; some vendor
   sticks hide sideloaded apps from these intents. `LAUNCH_NOT_CONFIRMED`
@@ -41,12 +46,32 @@ These fail with explicit codes; they are not bugs:
 - **Boot receiver / foreground service persistence** on the D6's firmware:
   OEM battery/stamina managers sometimes kill foreground services.
 - **HDMI-CEC side effects** (wake on `WAKE`, volume ownership) vary by TV.
+- **TV notifications** (`SHOW_NOTIFICATION`): delivered overlay-first —
+  when "Display over other apps" is allowed, the app draws an on-screen
+  banner itself (guaranteed visible on any firmware). The system
+  notification fallback still depends on the TV firmware's heads-up
+  renderer, which many uncertified sticks lack; Android 13+ additionally
+  needs the notification runtime permission granted once, otherwise the
+  command fails honestly with `NOTIFICATION_BLOCKED`. The result message
+  always states which path was taken.
+- **Usage counters**: screen on/off is tracked from `SCREEN_ON/OFF`
+  broadcasts while the foreground service lives; time before the app was
+  first installed (or across service kills) is not back-filled, and a session
+  spanning midnight is attributed to the new day from midnight onwards.
+- **Foreground app detection** needs the accessibility service enabled;
+  video-only surfaces (DRM players, games) may not report window changes.
+- **Auto-update**: the TV app checks GitHub once a day and downloads the APK,
+  but Android always asks for one on-screen confirmation; the TV must grant
+  "Install unknown apps" to D6 Remote once (the card walks you through it).
 
 ## Architectural limits (accepted trade-offs)
 
-- **One device per relay instance.** The device registry is in process memory;
-  a second stick connecting with the same device id is rejected
-  (`DEVICE_ALREADY_CONNECTED`).
+- **One device per relay instance.** The device registry is in process memory.
+  If the *same* device id reconnects while a stale half-open socket is still
+  registered, the fresh authenticated connection supersedes it (the stale
+  socket is closed with code 4000) — this is deliberate, so silent network
+  flaps never force a re-pair. A second *physical* stick must use its own
+  device id.
 - **No horizontal scaling.** Single process, no sticky sessions, no Redis. A
   personal deployment is the intended scale.
 - **Pairing state is in memory.** A server restart drops in-flight pairing

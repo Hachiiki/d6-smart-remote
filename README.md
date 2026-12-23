@@ -7,9 +7,22 @@ traffic between them.
 
 ## What you get
 
-- **Remote control UI** — D-pad, Back/Home, power sheet, volume slider with
-  mute, app launcher with icons, device info card, keyboard shortcuts
-  (arrows, Enter, Esc, H, M, +/-, P). Dark-mode-first, mobile-first, PWA.
+- **Live status hero cards** — what app is currently running on the TV
+  (with a glowing "On" badge in the launcher), whether the screen is on or
+  resting — and for how long in this session — plus a usage report: time on
+  versus rested today, ticking live from counters the TV app accumulates
+  (persisted across reboots, rolled over at the TV's local midnight).
+- **Message the TV** — compose a custom heads-up notification (title + text,
+  or one-tap quick messages) that pops up on the TV screen.
+- **Auto-update from GitHub Releases** — the TV app checks
+  [github.com/Hachiiki/d6-smart-remote/releases](https://github.com/Hachiiki/d6-smart-remote/releases)
+  once a day, shows an "Update available" card, downloads the new APK and
+  hands it to Android's installer (one-time "Install unknown apps" grant on
+  the TV). The dashboard shows the same update state.
+- **Remote control UI** — circular D-pad on a gradient halo, Back/Home,
+  power sheet, volume slider with mute, app launcher with icons, device info,
+  keyboard shortcuts (arrows, Enter, Esc, H, M, +/-, P). Dark aurora-glass
+  design, mobile-first, installable PWA.
 - **Outbound-only device connection** — the D6 app connects out via
   `wss://`, so no port forwarding, static IP, or inbound firewall rules are
   ever needed on the stick's network.
@@ -18,8 +31,8 @@ traffic between them.
   HMAC-signed and stored in the Android Keystore. Re-pairing rotates the
   epoch and invalidates old browser sessions.
 - **Honest failures** — when Android blocks something (deep sleep, power off,
-  fixed-volume HDMI, background app launches), the UI says exactly what
-  happened instead of pretending it worked.
+  fixed-volume HDMI, background app launches, notifications turned off), the
+  UI says exactly what happened instead of pretending it worked.
 - **Reconnect that survives real networks** — exponential backoff with jitter,
   heartbeats with ack timeouts, boot receiver, foreground service with a
   status notification.
@@ -71,7 +84,9 @@ node scripts/d6-demo-device.js
 
 It connects as a fake D6 and prints a 6-digit pairing code. Open
 http://localhost:3000, type the code, and you get the full working remote —
-volume slider, app launcher, D-pad — against the mock device.
+volume slider, app launcher, D-pad — against the mock device. The mock also
+simulates v1.1 activity reporting: a rotating foreground app, screen on/off
+naps, and ticking usage counters.
 
 ## Installing on a real D6 stick
 
@@ -83,8 +98,9 @@ volume slider, app launcher, D-pad — against the mock device.
    The APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
 2. Sideload it onto the stick (`adb install app-debug.apk`, or copy the file
    and open it with a file manager).
-3. On the TV: open **D6 Remote**, set the relay URL to your deployment
-   (editable in-app), and start the service.
+3. On the TV: open **D6 Remote** and set the *Relay WebSocket URL* to your
+   deployment's full device endpoint, e.g.
+   `wss://d6remote.onrender.com/ws/device` (editable in-app).
 4. For D-pad navigation, enable the app in **Settings → Accessibility**.
 5. Pair from the browser with the code shown on the TV.
 
@@ -93,14 +109,15 @@ Full walkthrough: [docs/INSTALL.md](docs/INSTALL.md).
 ## Continuous integration
 
 | Workflow | Trigger | What it does |
-| --- | --- | --- |
-| `web-tests.yml` | push/PR touching `web/**` or `shared/**` | `npm ci`, typecheck, vitest (13 relay/protocol/security tests), `next build` |
+| --- | --- |
+| `web-tests.yml` | push/PR touching `web/**` or `shared/**` | `npm ci`, typecheck, vitest (18 relay/protocol/security tests), `next build` |
 | `android-build.yml` | push/PR touching `android-tv/**` | `./gradlew assembleDebug testDebugUnitTest`, uploads `app-debug.apk` as an artifact |
 | `android-release.yml` | pushing a tag like `v1.0.0` | builds the APK and attaches it to a public GitHub Release |
 
 After your first push, the APK is available under **Actions → (run) → Artifacts**
 (downloads require a GitHub account). Push a `v*` tag to publish a public
-Release anyone can download.
+Release anyone can download — and the TV app's **Updates** card picks it up
+automatically within a day.
 
 ## Publishing this repository to GitHub
 
@@ -136,9 +153,9 @@ Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
 ## Verification status
 
 - Web dashboard, relay, and protocol: typechecked, production-built, and
-  covered by 13 unit tests (pairing, epochs, rate limits, origin enforcement,
-  protocol fuzzing). The end-to-end flow was exercised against a live relay
-  using the mock device above.
+  covered by 18 unit tests (pairing, epochs, rate limits, origin enforcement,
+  notification commands, activity state, protocol fuzzing). The end-to-end
+  flow was exercised against a live relay using the mock device above.
 - Android app: compiles (`assembleDebug`) and passes its unit tests
   (protocol, command validator, pairing code, backoff). **It has not yet been
   run on physical D6 hardware** — every hardware-dependent behaviour is marked

@@ -126,6 +126,8 @@ export interface DeviceInfo {
   deviceId: string;
   connectionState: string;
   lastCommunicationAt?: number | null;
+  /** When true, TV messages pop up as an on-screen banner (overlay allowed). */
+  canDrawOverlays?: boolean | null;
 }
 
 export interface StatePayload {
@@ -283,7 +285,7 @@ function requireString(
   }
   // Reject control characters, including newlines, in identifiers and labels.
   // biome-ignore lint/suspicious/noControlCharactersInRegex: protocol validation
-  if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
+  if /[\u0000-\u001f\u007f]/.test(trimmed)) {
     throw new ProtocolError('BAD_PAYLOAD', `${field} contains control characters`);
   }
   return trimmed;

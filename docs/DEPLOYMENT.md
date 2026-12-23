@@ -104,8 +104,10 @@ beyond passing through the upgrade.
 ## After deploying
 
 - Health check: `curl https://<host>/api/health` → `{"status":"ok"}`.
-- On the TV app, set the relay URL to the base (e.g.
-  `https://d6remote.up.railway.app`) — the app appends `/ws/device`.
+- On the TV app, enter the **full device endpoint** in the *Relay WebSocket
+  URL* field, e.g. `wss://d6remote.up.railway.app/ws/device`. The value must
+  start with `ws://` or `wss://` (plain `https://` is rejected) and the app
+  does **not** append `/ws/device` itself — type the whole path.
 - Pair once from your phone or laptop browser; the cookie lasts 90 days.
 - Scaling: keep it to **one instance**. Device connections live in process
   memory; multiple instances would need sticky sessions and shared state,

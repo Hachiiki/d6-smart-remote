@@ -5,7 +5,9 @@
  * Implements the same wire protocol (version 1) as the Android app: it
  * connects to the relay as a device, requests pairing, prints the 6-digit
  * code, and answers browser commands (volume, navigation, apps, launch,
- * power) with realistic success/failure results.
+ * power, TV notifications) with realistic success/failure results. It also
+ * simulates the v1.1 activity reporting: screen on/off state, a rotating
+ * foreground app, and ticking on/rest usage counters.
  *
  * Usage:
  *   1. Start the relay:  npm run dev   (repo root)
@@ -25,6 +27,42 @@ const url = process.env.RELAY_URL || 'ws://127.0.0.1:3000/ws/device';
 const deviceId = 'demo-device-0001';
 let volume = { level: 9, max: 15, percent: 60, muted: false };
 let token = null;
+let paired = false;
+
+// --- Simulated activity (what the v1.1 Android app reports) ---
+let screenOn = true;
+let screenSessionStart = Date.now();
+const bootedAt = Date.now();
+let onMsAtBoot = 2 * 3600 * 1000 + 14 * 60 * 1000; // pretend it was on earlier today
+let restMsAtBoot = 40 * 60 * 1000;
+let currentAppIndex = 0;
+const installedApps = [
+  { packageName: 'com.netflix.mediaclient', label: 'Netflix' },
+  { packageName: 'com.google.android.youtube.tv', label: 'YouTube' },
+  { packageName: 'com.android.vending', label: 'Google Play Store' },
+  { packageName: 'com.spotify.tv.android', label: 'Spotify' },
+];
+
+function localMidnight() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+}
+
+function activity() {
+  const elapsed = Math.max(0, Date.now() - screenSessionStart);
+  return {
+    screenOn,
+    foreground: screenOn
+      ? installedApps[currentAppIndex]
+      : null,
+    usage: {
+      dayStart: localMidnight(),
+      onMs: onMsAtBoot + (screenOn ? elapsed : 0),
+      restMs: restMsAtBoot + (screenOn ? 0 : elapsed),
+      sessionStartedAt: screenSessionStart,
+    },
+  };
+}
 
 function envelope(type, payload, id) {
   const message = { v: 1, type };
@@ -53,15 +91,22 @@ function stateData() {
       manufacturer: null,
       androidVersion: '12',
       sdkInt: 31,
-      appVersion: '1.0.0',
+      appVersion: '1.1.0',
       protocolVersion: 1,
       deviceId,
       connectionState: 'connected',
       lastCommunicationAt: now,
     },
     connection: { state: 'connected', lastCommunicationAt: now },
+    activity: activity(),
     timestamp: now,
   };
+}
+
+function pushState() {
+  const payload = stateData();
+  delete payload.device;
+  send('STATE', payload);
 }
 
 function setVolume(percent) {
@@ -105,17 +150,17 @@ function handleCommand(envelope) {
       result(id, true, 'Unmuted', null, { volume });
       break;
     case 'GET_APPS':
-      result(id, true, '4 apps', null, {
-        apps: [
-          { packageName: 'com.netflix.mediaclient', label: 'Netflix' },
-          { packageName: 'com.google.android.youtube.tv', label: 'YouTube' },
-          { packageName: 'com.android.vending', label: 'Google Play Store' },
-          { packageName: 'com.spotify.tv.android', label: 'Spotify' },
-        ],
-      });
+      result(id, true, `${installedApps.length} apps`, null, { apps: installedApps });
       break;
     case 'LAUNCH_APP':
       result(id, true, `Launch requested for ${payload.packageName || 'app'}`);
+      if (payload.packageName) {
+        const index = installedApps.findIndex(
+          (app) => app.packageName === payload.packageName,
+        );
+        if (index >= 0) currentAppIndex = index;
+        pushState();
+      }
       break;
     case 'NAV_UP':
     case 'NAV_DOWN':
@@ -126,7 +171,16 @@ function handleCommand(envelope) {
     case 'NAV_HOME':
       result(id, true, `Navigation ${action}`);
       break;
+    case 'SHOW_NOTIFICATION':
+      console.log(`TV_NOTIFICATION ${payload.title || ''} :: ${payload.message || ''}`);
+      result(id, true, 'Message shown on the TV');
+      break;
     case 'WAKE':
+      if (!screenOn) {
+        screenOn = true;
+        screenSessionStart = Date.now();
+        pushState();
+      }
       result(id, true, 'Wake signal sent');
       break;
     case 'SLEEP':
@@ -146,7 +200,7 @@ ws.on('open', () => {
   send('PAIR_REQUEST', {
     deviceId,
     deviceName: 'D6',
-    appVersion: '1.0.0',
+    appVersion: '1.1.0',
     protocolVersion: 1,
   });
 });
@@ -160,6 +214,7 @@ ws.on('message', (data) => {
     fs.writeFileSync('/tmp/d6-device-token.txt', token);
     console.log('PAIRED');
   } else if (message.type === 'WELCOME') {
+    paired = true;
     console.log('WELCOME');
   } else if (message.type === 'COMMAND') {
     handleCommand(message);
@@ -173,3 +228,32 @@ ws.on('close', (code, reason) => console.log('DEVICE_CLOSE', code, reason.toStri
 ws.on('error', (error) => console.log('DEVICE_ERROR', error.message));
 
 setInterval(() => send('HEARTBEAT', { ts: Date.now() }), 20000);
+
+// Simulated activity: rotate the foreground app, push live state, and doze
+// off after a while so the Power/Usage cards can be seen in both states.
+setInterval(() => {
+  if (ws.readyState !== WebSocket.OPEN || !paired) return;
+  currentAppIndex = (currentAppIndex + 1) % installedApps.length;
+  pushState();
+}, 45000);
+
+setInterval(() => {
+  if (ws.readyState !== WebSocket.OPEN || !paired) return;
+  pushState();
+}, 10000);
+
+// After 20 minutes "on", the mock TV takes a 3-minute nap, then wakes again.
+setTimeout(() => {
+  if (screenOn) {
+    screenOn = false;
+    screenSessionStart = Date.now();
+    pushState();
+    console.log('MOCK_SCREEN_OFF');
+    setTimeout(() => {
+      screenOn = true;
+      screenSessionStart = Date.now();
+      pushState();
+      console.log('MOCK_SCREEN_ON');
+    }, 3 * 60 * 1000);
+  }
+}, 20 * 60 * 1000);

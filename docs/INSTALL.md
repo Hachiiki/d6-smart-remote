@@ -78,15 +78,28 @@ RELAY_URL=wss://your-host.example.com/ws/device node scripts/d6-demo-device.js
 3. First launch on the TV:
    - Grant the notification permission when asked (needed for the
      foreground service).
+   - In the app's **Permissions** section, choose **Display over other
+     apps** and allow it — this is what makes dashboard messages pop up as an
+     on-screen banner over whatever is playing.
    - The app shows connection status, the pairing code, volume, and device
      info.
-   - If you did not bake a relay URL, enter your deployment's URL in the app
-     settings (it accepts the base URL or the full `/ws/device` path).
+   - If you did not bake a relay URL, scroll to the **Relay server** section,
+     enter the full device endpoint — `wss://your-host.example.com/ws/device` —
+     in the *Relay WebSocket URL* field, then choose **Save and reconnect**.
+     The value must start with `ws://` or `wss://`; plain `https://` is
+     rejected, and the app does not append `/ws/device` itself.
 
 ## Enable D-pad navigation (Accessibility)
 
-Arrow keys, OK, and Back are injected through an Android
-`AccessibilityService`. Android requires the *user* to enable it:
+Arrow keys and OK are sent through an Android `AccessibilityService`; Back
+and Home are global actions. On Android 13+ the D-pad is injected as system
+key events; on older firmware (Android 9–11, typical for D6-class sticks)
+the service moves focus through the on-screen items of the active window
+and clicks the focused item — this is the same mechanism TalkBack uses, so it
+works wherever D-pad focus is supported (launchers, settings, standard TV
+apps) and reports an honest `NAV_NO_FOCUS` in apps that draw their own
+controls (games, video surfaces). Android requires the *user* to enable the
+service:
 
 **Settings → Device Preferences → Accessibility → D6 Remote Control → On**
 
@@ -111,6 +124,9 @@ where to enable it. Volume control works without it.
 | Symptom | Meaning / fix |
 | --- | --- |
 | `ACCESSIBILITY_NOT_ENABLED` | Enable the service in Settings → Accessibility (see above). |
+| `NAV_NO_FOCUS` | The screen on the D6 has no focused item — video players, games and camera surfaces do not support D-pad focus navigation. |
+| `NAV_NO_WINDOW` | There is no navigable window (screen off, lock screen, or a full-screen video overlay). |
+| `ACTION_FAILED` on a D-pad press | The app on screen rejected the focus move or click. Some vendor apps ignore accessibility focus. |
 | `VOLUME_UNAVAILABLE` | The stick did not change media volume — it probably uses fixed volume over HDMI-CEC. Volume on such sticks is owned by the TV. |
 | `LAUNCH_NOT_CONFIRMED` | Android blocked a background launch (Android 10+ restriction). The accessibility service usually satisfies it; keep it enabled. |
 | `SLEEP_REQUIRES_SYSTEM` / `POWER_OFF_REQUIRES_SYSTEM` | A normal APK cannot deep-sleep or power off the device/TV. Use the TV remote or HDMI-CEC. WAKE still works (screen wake). |
