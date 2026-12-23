@@ -52,7 +52,10 @@ jobs:
         working-directory: android-tv
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug testDebugUnitTest --stacktrace --no-daemon
+          # assembleRelease also validates the stable signing setup
+          # (keystore decode + signing config) on every push, not just at
+          # release time.
+          ./gradlew assembleDebug assembleRelease testDebugUnitTest --stacktrace --no-daemon
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

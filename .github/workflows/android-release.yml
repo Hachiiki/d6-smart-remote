@@ -1,25 +1,80 @@
 name: Release APK
 
-# Push a tag like v1.0.0 to build the APK and attach it to a GitHub Release.
+# Publishes a signed APK whenever a version bump lands on main, or whenever
+# a v* tag is pushed. Since v1.1.2 the APK is signed with the dedicated key
+# committed at android-tv/keystore/d6-release.keystore.b64 — one stable
+# signature, so the TV app's in-app updates install over an already
+# installed version (debug-signed builds from different runners had random
+# signatures, which Android refused with "App not installed").
 # Releases are public, so anyone can sideload the APK without signing in
 # (unlike Actions artifacts, which require a GitHub account).
 on:
   push:
+    branches:
+      - main
+    paths:
+      - 'android-tv/**'
+      - '.github/workflows/android-release.yml'
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+env:
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
   release:
-    name: Attach APK to GitHub Release
+    name: Attach signed APK to GitHub Release
     runs-on: ubuntu-latest
     steps:
       - name: Check out
         uses: actions/checkout@v4
 
+      - name: Read the app version
+        id: version
+        working-directory: android-tv
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/.*versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::could not read versionName from app/build.gradle.kts"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Skip when released, or repair a release missing the signed APK
+        id: exists
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" \
+               --json assets --jq '.assets[].name' \
+               | grep -Fx "d6-remote-v$VERSION.apk" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release v$VERSION already carries the signed APK; nothing to do."
+          else
+            # The release exists but does not carry the signed APK: it was
+            # published by the old workflow, which attached a debug-signed
+            # app-debug.apk (random per-runner key - Android refuses to
+            # install it over an existing build with "App not installed").
+            # Delete the release and its tag and re-publish it properly
+            # below with the stable-signed APK.
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Release v$VERSION has no signed APK - repairing it."
+            gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" \
+              --yes --cleanup-tag
+          fi
+
       - name: Set up JDK 17
+        if: steps.exists.outputs.exists != 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,6 +85,7 @@ jobs:
       # setup-android@v3 action is broken: Google removed the deprecated
       # 'tools' package from its default install list and sdkmanager exits 1.
       - name: Set up Android SDK
+        if: steps.exists.outputs.exists != 'true'
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -43,14 +99,37 @@ jobs:
           "$SDKM" --install "platform-tools" "platforms;android-36"
           echo "sdkmanager ready: $SDKM"
 
-      - name: Build debug APK
+      - name: Build signed release APK
+        if: steps.exists.outputs.exists != 'true'
         working-directory: android-tv
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace --no-daemon
+          ./gradlew assembleRelease --stacktrace --no-daemon
+
+      - name: Rename the APK
+        if: steps.exists.outputs.exists != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cp "android-tv/app/build/outputs/apk/release/app-release.apk" \
+             "d6-remote-v$VERSION.apk"
+          ls -la "d6-remote-v$VERSION.apk"
 
       - name: Create release and upload APK
+        if: steps.exists.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: android-tv/app/build/outputs/apk/debug/app-debug.apk
+          tag_name: v${{ steps.version.outputs.version }}
+          name: v${{ steps.version.outputs.version }}
+          files: d6-remote-v${{ steps.version.outputs.version }}.apk
           generate_release_notes: true
+          body: |
+            **One-time note when updating from v1.1.1 or older:** releases
+            before v1.1.2 were signed with temporary debug keys, so Android
+            refuses to install this update over the old app ("App not
+            installed"). Uninstall D6 Remote once on the TV (Settings → Apps
+            → D6 Remote → Uninstall), install this APK (the TV app's Updates
+            card after reinstalling, or the file below), then pair the web
+            remote again. From v1.1.2 on, updates install in place — one
+            stable signing key.
