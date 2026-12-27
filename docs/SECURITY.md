@@ -67,8 +67,16 @@
 
 1. `RELAY_SECRET` weak or leaked → all tokens forgeable. Generate with
    `openssl rand -hex 32`; store in the host's secret store, never in git.
-2. Debug builds of the APK are signed with the public debug key — anyone can
-   replace the app on the stick. Use a release signature for real use.
+2. APK signing key: since v1.1.2 release APKs are signed with a dedicated
+   key committed to the repository
+   (`android-tv/keystore/d6-release.keystore.b64`, base64) so CI can sign
+   every release consistently without a secret store — a release signed with
+   a random per-runner debug key could never be updated in place, which is
+   exactly what happened before v1.1.2. Trade-off: anyone with repository
+   access could build and sign an APK that Android would accept as an update
+   to D6 Remote. For a personal side-loaded project this is accepted; if it
+   ever matters, move the key to a secret store, rotate it, and
+   uninstall/reinstall the app once.
 3. The relay is a single Node process: no horizontal scaling, no sticky
    sessions. One instance serves all devices (fine for personal use).
 4. No transport pinning on the device side beyond standard TLS validation.

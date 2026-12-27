@@ -18,7 +18,10 @@ traffic between them.
   [github.com/Hachiiki/d6-smart-remote/releases](https://github.com/Hachiiki/d6-smart-remote/releases)
   once a day, shows an "Update available" card, downloads the new APK and
   hands it to Android's installer (one-time "Install unknown apps" grant on
-  the TV). The dashboard shows the same update state.
+  the TV). The dashboard shows the same update state. Since v1.1.2 releases
+  are signed with one stable key, so updates install over the old version
+  (updating from v1.1.1 or older needs one manual reinstall — the UI walks
+  you through it).
 - **Remote control UI** — circular D-pad on a gradient halo, Back/Home,
   power sheet, volume slider with mute, app launcher with icons, device info,
   keyboard shortcuts (arrows, Enter, Esc, H, M, +/-, P). Dark aurora-glass
@@ -67,7 +70,7 @@ auditable surface for what a paired browser may do.
 | `shared/protocol/` | Single source of truth for the wire protocol, used by both web and tests |
 | `scripts/` | `d6-demo-device.js` (mock device, no hardware needed), `setup-android-linux.sh` (CLI toolchain) |
 | `docs/` | Install guide, protocol spec, security notes, deployment guide, known limitations |
-| `.github/workflows/` | CI: Android build + tests, web tests, release-on-tag |
+| `.github/workflows/` | CI: Android build + tests, web tests, auto-release of version bumps |
 
 ## Quick start (2 minutes, no hardware)
 
@@ -90,13 +93,18 @@ naps, and ticking usage counters.
 
 ## Installing on a real D6 stick
 
-1. Build the APK (or grab it from CI — see below):
+1. Build the APK (or grab the signed one from CI — see below):
    ```bash
    cd android-tv
    ./gradlew assembleDebug      # JDK 17 required
+   ./gradlew assembleRelease    # signed with the repo's stable key
    ```
-   The APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
-2. Sideload it onto the stick (`adb install app-debug.apk`, or copy the file
+   The debug APK lands in `app/build/outputs/apk/debug/app-debug.apk`; the
+   signed release APK in `app/build/outputs/apk/release/app-release.apk`
+   (signed with `keystore/d6-release.keystore`, decoded from the committed
+   `.b64` on first use — one stable signature since v1.1.2, so updates
+   install over an already-installed version).
+2. Sideload it onto the stick (`adb install app-release.apk`, or copy the file
    and open it with a file manager).
 3. On the TV: open **D6 Remote** and set the *Relay WebSocket URL* to your
    deployment's full device endpoint, e.g.
@@ -111,12 +119,13 @@ Full walkthrough: [docs/INSTALL.md](docs/INSTALL.md).
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `web-tests.yml` | push/PR touching `web/**` or `shared/**` | `npm ci`, typecheck, vitest (18 relay/protocol/security tests), `next build` |
-| `android-build.yml` | push/PR touching `android-tv/**` | `./gradlew assembleDebug testDebugUnitTest`, uploads `app-debug.apk` as an artifact |
-| `android-release.yml` | pushing a tag like `v1.0.0` | builds the APK and attaches it to a public GitHub Release |
+| `android-build.yml` | push/PR touching `android-tv/**` | `./gradlew assembleDebug assembleRelease testDebugUnitTest`, uploads `app-debug.apk` as an artifact |
+| `android-release.yml` | a push to main that bumps `versionName`, or a `v*` tag | builds the **signed** APK and attaches it to a public GitHub Release |
 
 After your first push, the APK is available under **Actions → (run) → Artifacts**
-(downloads require a GitHub account). Push a `v*` tag to publish a public
-Release anyone can download — and the TV app's **Updates** card picks it up
+(downloads require a GitHub account). To publish a public Release anyone can
+download, bump `versionName` in `android-tv/app/build.gradle.kts` and push to
+main (or push a `v*` tag) — the TV app's **Updates** card picks the release up
 automatically within a day.
 
 ## Publishing this repository to GitHub
@@ -129,8 +138,8 @@ git commit -m "D6 Smart Remote: Android app, web dashboard, relay"
 git branch -M main
 git remote add origin https://github.com/<you>/d6-smart-remote.git
 git push -u origin main
-# later, to publish a downloadable APK:
-git tag v1.0.0 && git push origin v1.0.0
+# later, to publish a downloadable APK: bump versionName in
+# android-tv/app/build.gradle.kts and push to main (or push a v* tag)
 ```
 
 ## Deployment
@@ -156,7 +165,8 @@ Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
   covered by 18 unit tests (pairing, epochs, rate limits, origin enforcement,
   notification commands, activity state, protocol fuzzing). The end-to-end
   flow was exercised against a live relay using the mock device above.
-- Android app: compiles (`assembleDebug`) and passes its unit tests
+- Android app: compiles (`assembleDebug` + signed `assembleRelease`) and
+  passes its unit tests
   (protocol, command validator, pairing code, backoff). **It has not yet been
   run on physical D6 hardware** — every hardware-dependent behaviour is marked
   "requires verification on a physical D6" in

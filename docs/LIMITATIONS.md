@@ -31,14 +31,18 @@ These fail with explicit codes; they are not bugs:
   level back; if the stick exposes fixed volume (HDMI-CEC volume owned by the
   TV), commands return `VOLUME_UNAVAILABLE` instead of lying. Whether a given
   D6 behaves this way **must be checked on the real device**.
-- **Navigation**: on Android 13+ the D-pad is injected as global actions
-  through an `AccessibilityService`; on older firmware (most D6-class sticks
-  run Android 9–11) directions are driven through the window's focus tree —
-  find the focused item, move focus to the next focusable neighbour,
-  click it for OK. This works in D-pad-designed UIs (launchers, settings,
-  standard leanback apps); video surfaces and games may honestly fail with
-  `NAV_NO_FOCUS`. Behaviour inside specific apps
-  (Netflix DRM screens, vendor launchers) needs on-device testing.
+- **Navigation**: on Android 13+ directions are injected as global actions
+  through an `AccessibilityService`; OK is **always** the accessibility
+  `ACTION_CLICK` on the focused item (with a short tap-gesture fallback). The
+  injected `GLOBAL_ACTION_DPAD_CENTER` key press is deliberately not used:
+  several TV launchers read it as a long press, opening an app's options menu
+  instead of the app. On older firmware (most D6-class sticks run Android
+  9–11) directions are driven through the window's focus tree — find the
+  focused item, move focus to the next focusable neighbour, click it for OK.
+  This works in D-pad-designed UIs (launchers, settings, standard leanback
+  apps); video surfaces and games may honestly fail with `NAV_NO_FOCUS`.
+  Behaviour inside specific apps (Netflix DRM screens, vendor launchers)
+  needs on-device testing.
 - **App launcher**: lists LEANBACK_LAUNCHER/LAUNCHER apps; some vendor
   sticks hide sideloaded apps from these intents. `LAUNCH_NOT_CONFIRMED`
   is returned when Android's background-launch restrictions kick in —
@@ -78,9 +82,12 @@ These fail with explicit codes; they are not bugs:
   codes (devices re-request immediately), but paired devices keep working —
   tokens are stateless HMACs and re-authenticate via `HELLO`.
 - **English-only UI** on both the TV app and the dashboard.
-- **No release signing setup.** CI builds a debug APK signed with the public
-  debug key — fine for personal sideloading, not for distribution. Add a
-  release keystore before publishing widely.
+- **Stable release signing since v1.1.2.** Release APKs are signed with a
+  dedicated key stored (base64) in the repository so CI can sign
+  reproducibly without a secret store. The trade-off — anyone with repo
+  access could sign an APK Android would accept as an update — is documented
+  in [SECURITY.md](SECURITY.md). Updates crossing the v1.1.2 signing change
+  must be installed over a removed app, once.
 
 ## Not implemented (roadmap ideas)
 

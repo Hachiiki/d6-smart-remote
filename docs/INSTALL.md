@@ -51,7 +51,7 @@ RELAY_URL=wss://your-host.example.com/ws/device node scripts/d6-demo-device.js
 
 ## Build and install the Android app
 
-1. Build the debug APK:
+1. Build the APK:
    ```bash
    cd android-tv
    ./gradlew assembleDebug
@@ -59,6 +59,14 @@ RELAY_URL=wss://your-host.example.com/ws/device node scripts/d6-demo-device.js
    Output: `android-tv/app/build/outputs/apk/debug/app-debug.apk`.
    On a machine without the wrapper's Gradle yet, `./gradlew` downloads
    Gradle 8.14.4 automatically; you still need JDK 17 + Android SDK.
+
+   For a build you intend to keep updating on the TV, use the **signed
+   release** APK instead (one stable signature since v1.1.2, so future
+   in-app updates install over it):
+   ```bash
+   ./gradlew assembleRelease
+   # -> app/build/outputs/apk/release/app-release.apk
+   ```
 
    Optional: bake a default relay URL at compile time (the in-app setting
    still overrides it):
@@ -71,16 +79,18 @@ RELAY_URL=wss://your-host.example.com/ws/device node scripts/d6-demo-device.js
    adb install app/build/outputs/apk/debug/app-debug.apk
    ```
    or copy the APK onto a USB stick / cloud drive and open it with a file
-   manager on the TV. If the TV refuses debug APKs, enable
+   manager on the TV. If the TV refuses sideloaded APKs, enable
    *Settings → Device → Preferences → Security & Restrictions → Unknown
    sources* first.
 
 3. First launch on the TV:
    - Grant the notification permission when asked (needed for the
      foreground service).
-   - In the app's **Permissions** section, choose **Display over other
-     apps** and allow it — this is what makes dashboard messages pop up as
-     an on-screen banner over whatever is playing.
+   - In the app's **Display over other apps** card (right below Pairing),
+     press **Allow display over other apps** and turn the permission on —
+     this makes dashboard messages pop up as an on-screen banner over
+     whatever is playing, and lets apps be launched while D6 Remote is in
+     the background.
    - The app shows connection status, the pairing code, volume, and device
      info.
    - If you did not bake a relay URL, scroll to the **Relay server** section,
@@ -91,15 +101,18 @@ RELAY_URL=wss://your-host.example.com/ws/device node scripts/d6-demo-device.js
 
 ## Enable D-pad navigation (Accessibility)
 
-Arrow keys and OK are sent through an Android `AccessibilityService`; Back
-and Home are global actions. On Android 13+ the D-pad is injected as system
-key events; on older firmware (Android 9–11, typical for D6-class sticks)
-the service moves focus through the on-screen items of the active window
-and clicks the focused item — this is the same mechanism TalkBack uses, so it
-works wherever D-pad focus is supported (launchers, settings, standard TV
-apps) and reports an honest `NAV_NO_FOCUS` in apps that draw their own
-controls (games, video surfaces). Android requires the *user* to enable the
-service:
+Arrow keys are sent through an Android `AccessibilityService`; Back and Home
+are global actions. On Android 13+ directions are injected as system key
+events; OK is always the accessibility **click** on the focused item — the
+injected `GLOBAL_ACTION_DPAD_CENTER` key is deliberately not used, because
+several TV launchers read it as a long press (it opened an app's options menu
+instead of the app). On older firmware (Android 9–11, typical for D6-class
+sticks) the service moves focus through the on-screen items of the active
+window and clicks the focused item — this is the same mechanism TalkBack
+uses, so it works wherever D-pad focus is supported (launchers, settings,
+standard TV apps) and reports an honest `NAV_NO_FOCUS` in apps that draw their
+own controls (games, video surfaces). Android requires the *user* to enable
+the service:
 
 **Settings → Device Preferences → Accessibility → D6 Remote Control → On**
 
@@ -129,6 +142,8 @@ where to enable it. Volume control works without it.
 | `ACTION_FAILED` on a D-pad press | The app on screen rejected the focus move or click. Some vendor apps ignore accessibility focus. |
 | `VOLUME_UNAVAILABLE` | The stick did not change media volume — it probably uses fixed volume over HDMI-CEC. Volume on such sticks is owned by the TV. |
 | `LAUNCH_NOT_CONFIRMED` | Android blocked a background launch (Android 10+ restriction). The accessibility service usually satisfies it; keep it enabled. |
+| "App not installed" during an in-app update | Happens when the installed copy was signed with a different key (all releases before v1.1.2 were, plus any locally built debug APK). One-time fix: download the new APK from the releases page, uninstall D6 Remote (Settings → Apps), install the downloaded file, then pair the web remote again. From v1.1.2 on, releases share one stable key and updates install in place. |
+| `NOTIFICATION_BLOCKED` | The TV blocks notifications for D6 Remote — grant the notification permission (Android 13+) or re-enable notifications in app info. Allowing **Display over other apps** makes the on-screen banner the primary path instead. |
 | `SLEEP_REQUIRES_SYSTEM` / `POWER_OFF_REQUIRES_SYSTEM` | A normal APK cannot deep-sleep or power off the device/TV. Use the TV remote or HDMI-CEC. WAKE still works (screen wake). |
 | `DEVICE_OFFLINE` / offline banner | The D6 app is not running or lost its network. Open the app on the TV and check the relay URL. |
 | `AUTH_FAILED` on the TV | Device token invalid/expired (or relay `RELAY_SECRET` changed). The app automatically falls back to fresh pairing. |
