@@ -1,9 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- App label shown in launcher and system UI -->
-    <string name="app_name">D6 Smart Remote</string>
+    <string name="app_name">D6 Remote</string>
+    <string name="app_tagline">Android TV Stick remote</string>
 
-    <!-- Entry shown in Settings > Accessibility -->
-    <string name="accessibility_label">D6 Message Banners</string>
-    <string name="accessibility_description">Shows messages sent from the web remote as banner overlays on top of the current app, without interrupting it. The service does not read screen content and does not collect any input.</string>
+    <string name="notification_channel">D6 Remote</string>
+    <string name="notification_channel_description">Keeps the D6 remote connection alive.</string>
+    <string name="messages_channel">Messages from the web remote</string>
+    <string name="messages_channel_description">Heads-up messages sent from the paired browser dashboard.</string>
+
+    <string name="accessibility_label">D6 Remote Control</string>
+    <string name="accessibility_summary">Lets the D6 Remote app send D-pad, Back and Home commands to the TV.</string>
+    <string name="accessibility_description">Required for remote navigation. Moves focus between the on-screen items of the active window and clicks the focused item. It also shows message banners from the web remote on top of other apps. It does not read or store screen text and does not intercept the physical remote.</string>
+
+    <string name="status_idle">Stopped</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_waiting">Waiting for pairing</string>
+    <string name="status_adding_remote">Adding another remote</string>
+    <string name="status_connected">Paired and connected</string>
+    <string name="status_reconnecting">Reconnecting…</string>
+    <string name="status_error">Error: %1$s</string>
+    <string name="status_idle_detail">Service stopped.</string>
+    <string name="pairing_detail">Pair this D6 from the web remote.</string>
+    <string name="relay_url_missing">Set the relay URL below.</string>
+
+    <string name="pairing_title">Pairing</string>
+    <string name="pairing_code_label">Pairing code</string>
+    <string name="pairing_hint">Open the web remote on your phone and enter this code. It expires in 5 minutes.</string>
+    <string name="pairing_add_remote_hint">Enter this code on another browser or phone to add it as an extra remote (up to 3). The remotes already paired keep working.</string>
+    <string name="pairing_add_detail">This D6 stays paired and connected while it offers the extra-remote code.</string>
+    <string name="pairing_paired_hint">This D6 is paired and connected. Press “New code” to add another browser as an extra remote (up to 3 remotes can be paired at once).</string>
+    <string name="pairing_idle_hint">Waiting for a relay connection.</string>
+    <string name="pairing_expires">Code expires in %1$s</string>
+
+    <string name="volume_title">Volume</string>
+    <string name="volume_level">%1$d%% (%2$d/%3$d)</string>
+    <string name="volume_muted_level">%1$d%% (%2$d/%3$d) · muted</string>
+
+    <string name="device_title">Device</string>
+    <string name="device_info">Model: %1$s\nAndroid: %2$s (API %3$d)\nApp: %4$s\nDevice ID: %5$s</string>
+
+    <string name="updates_title">Updates</string>
+    <string name="updates_current">Installed: v%1$s · checking GitHub (Hachiiki/d6-smart-remote) automatically once a day.</string>
+    <string name="updates_checking">Checking GitHub for updates…</string>
+    <string name="updates_check_failed">Could not check for updates: %1$s</string>
+    <string name="updates_up_to_date">Up to date — v%1$s is the latest release.</string>
+    <string name="updates_available">Update available: v%1$s (%2$s)</string>
+    <string name="updates_notes">Release notes: %1$s</string>
+    <string name="updates_reinstall_hint">One-time step when updating from before v1.1.2: earlier releases were signed with temporary keys, so Android will refuse this update over them (App not installed). Download the APK from github.com/Hachiiki/d6-smart-remote/releases, uninstall D6 Remote (Settings > Apps), install the downloaded file, and pair the web remote again. From v1.1.2 on, updates install in place.</string>
+    <string name="button_check_update">Check for updates</string>
+    <string name="button_install_update">Download and update</string>
+    <string name="updates_downloading">Downloading the update… %1$d%%</string>
+    <string name="updates_downloaded">Downloaded. Confirm the install on the next screen.</string>
+    <string name="updates_install_permission_needed">One-time setup: allow D6 Remote to install unknown apps on the next screen, then tap Download and update again.</string>
+    <string name="updates_download_failed">Download failed: %1$s</string>
+
+    <string name="accessibility_title">Accessibility service</string>
+    <string name="accessibility_enabled">Enabled. D-pad, Back and Home commands are available.</string>
+    <string name="accessibility_disabled">Not enabled. Navigation commands will fail until you turn on D6 Remote Control in Accessibility settings.</string>
+    <string name="button_accessibility">Open accessibility settings</string>
+
+    <string name="overlay_title">Display over other apps</string>
+    <string name="overlay_enabled">Allowed. Messages from the web remote pop up as a banner over anything playing, and apps can be launched while D6 Remote is in the background.</string>
+    <string name="overlay_disabled">Not allowed yet. One-time setup: press the button below and allow it on the next screen. Until then, messages are sent as system notifications (which some TV sticks never show) and app launches from the dashboard may be blocked.</string>
+    <string name="button_overlay">Allow display over other apps</string>
+    <string name="overlay_unavailable">Overlay settings are not available on this device.</string>
+
+    <string name="message_delivery_title">Message delivery</string>
+    <string name="message_delivery_accessibility_ready">On-screen banner: ready (via the accessibility service — works on this firmware).</string>
+    <string name="message_delivery_accessibility_off">On-screen banner: enable D6 Remote Control in Accessibility settings, then messages can pop up over other apps.</string>
+    <string name="message_delivery_app_overlay_ready">App overlay: allowed — messages prefer the standard overlay path.</string>
+    <string name="message_delivery_app_overlay_off">App overlay: not allowed (some D6 firmware offers no way to allow it; the accessibility banner covers that).</string>
+    <string name="message_delivery_last_banner_app">Last message: shown as an on-screen banner · %1$s</string>
+    <string name="message_delivery_last_banner_accessibility">Last message: shown as an accessibility banner · %1$s</string>
+    <string name="message_delivery_last_notification">Last message: posted as a notification · %1$s</string>
+    <string name="message_delivery_last_none">No message delivered yet.</string>
+
+    <string name="relay_title">Relay server</string>
+    <string name="relay_url_label">Relay WebSocket URL</string>
+    <string name="relay_hint">Use the wss:// address of your deployment. The web remote is served from the same host.</string>
+    <string name="web_url_label">Web remote</string>
+    <string name="web_url_missing">Set the relay URL first.</string>
+    <string name="button_save_url">Save and reconnect</string>
+    <string name="button_reconnect">Reconnect</string>
+    <string name="button_new_code">New code</string>
+    <string name="button_reset">Reset pairing</string>
+
+    <string name="last_communication">Last successful communication: %1$s</string>
+    <string name="never">Never</string>
+    <string name="just_now">just now</string>
+
+    <string name="reset_dialog_title">Reset pairing?</string>
+    <string name="reset_dialog_message">This removes the device token and creates a new device identity. You will need to pair the web remote again with a new code.</string>
+    <string name="reset">Reset</string>
+    <string name="cancel">Cancel</string>
+    <string name="invalid_url">Enter a ws:// or wss:// URL.</string>
+    <string name="url_saved">Relay URL saved. Reconnecting…</string>
+    <string name="service_unavailable">The remote service is still starting. Try again.</string>
 </resources>
