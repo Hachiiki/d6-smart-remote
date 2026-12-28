@@ -2,6 +2,7 @@ package com.d6.remote
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Context
 import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
@@ -147,8 +148,11 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     /** Builds the banner controller; null when this firmware cannot host one. */
     private fun createBanner(): BannerController? {
+        // A Service context has no getWindowManager() (that is an Activity
+        // API); the service's own WindowManager, fetched by service name,
+        // is the one that may add TYPE_ACCESSIBILITY_OVERLAY windows.
         val manager = try {
-            windowManager
+            getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         } catch (error: Exception) {
             Log.w(TAG, "WindowManager unavailable: ${error.javaClass.simpleName}")
             OverlayDiagnostics.onOverlayError("accessibility overlay: no WindowManager")
