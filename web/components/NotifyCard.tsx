@@ -25,8 +25,11 @@ const MAX_MESSAGE = 200;
 /**
  * Sends a custom message straight to the TV screen — the browser's way of
  * talking back to the living room. The TV app draws it as an on-screen
- * banner over whatever is playing (once "Display over other apps" is
- * allowed on the TV); a system notification is the fallback.
+ * banner over whatever is playing, either through the regular overlay
+ * permission ("Display over other apps") or — on sticks like the D6 whose
+ * firmware has no such setting — through the enabled accessibility
+ * service (TYPE_ACCESSIBILITY_OVERLAY); a system notification is the last
+ * resort fallback.
  */
 export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCardProps) {
   const [title, setTitle] = useState('Message from your remote');
@@ -140,12 +143,14 @@ export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCar
       {bannerReady === false && (
         <p className="mt-3 rounded-xl border border-warn/25 bg-warn/5 px-3 py-2.5 text-[11px] leading-relaxed text-warn/90">
           One-time setup so messages pop up over anything playing: on the TV,
-          open the D6 Remote app, scroll to the{' '}
-          <span className="font-medium">Display over other apps</span> card
-          (right below Pairing) and press{' '}
-          <span className="font-medium">Allow display over other apps</span>,
-          then turn on the permission on the next screen. Until then, messages
-          are sent as system notifications, which some TV sticks never display.
+          open the D6 Remote app and either press{' '}
+          <span className="font-medium">Allow display over other apps</span>{' '}
+          in the <span className="font-medium">Display over other apps</span>{' '}
+          card, or turn on{' '}
+          <span className="font-medium">D6 Remote Control</span> in Android TV
+          Settings → Accessibility (works even on sticks without the overlay
+          permission screen). Until then, messages are sent as system
+          notifications, which some TV sticks never display.
         </p>
       )}
     </Panel>

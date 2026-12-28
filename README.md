@@ -18,7 +18,13 @@ traffic between them.
   use. A 4th browser is refused with a clear message, logging out frees
   the slot, and **Reset pairing** on the TV still kicks everyone.
 - **Message the TV** — compose a custom heads-up notification (title + text,
-  or one-tap quick messages) that pops up on the TV screen.
+  or one-tap quick messages) that pops up on the TV screen. The banner is
+  drawn over whatever is playing via the "Display over other apps" overlay
+  when the firmware allows it, or via the enabled **D6 Remote Control
+  accessibility service** (`TYPE_ACCESSIBILITY_OVERLAY`) on sticks like the
+  D6 that have no overlay-permission screen at all; a system notification is
+  the last-resort fallback. See
+  [docs/ACCESSIBILITY-OVERLAY.md](docs/ACCESSIBILITY-OVERLAY.md).
 - **Auto-update from GitHub Releases** — the TV app checks
   [github.com/Hachiiki/d6-smart-remote/releases](https://github.com/Hachiiki/d6-smart-remote/releases)
   once a day, shows an "Update available" card, downloads the new APK and

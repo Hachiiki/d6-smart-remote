@@ -61,7 +61,7 @@ undocumented device behaviour.
 | `GET_APPS` | – | leanback/launcher apps with icons (base64 WebP) |
 | `LAUNCH_APP` | `{ packageName }` | verifies the launch; honest failure codes |
 | `GET_STATE` | – | volume + connection + device info snapshot, plus the `activity` block |
-| `SHOW_NOTIFICATION` | `{ title: 1–80, message: 1–200 }` | shows the message on the TV as an on-screen banner when "Display over other apps" is allowed; otherwise posts a heads-up notification (Android 13+ needs the notification permission) — fails with `NOTIFICATION_BLOCKED` when notifications are disabled |
+| `SHOW_NOTIFICATION` | `{ title: 1–80, message: 1–200 }` | shows the message on the TV as an on-screen banner over any app — via "Display over other apps" when allowed, else via the enabled accessibility service (`TYPE_ACCESSIBILITY_OVERLAY`, no permission needed); otherwise posts a heads-up notification (Android 13+ needs the notification permission) — fails with `NOTIFICATION_BLOCKED` when notifications are disabled. See [ACCESSIBILITY-OVERLAY.md](ACCESSIBILITY-OVERLAY.md) |
 | `WAKE` | – | screen/CPU wake via wake lock |
 | `SLEEP`, `POWER_OFF` | – | **always fail** with `SLEEP_REQUIRES_SYSTEM` / `POWER_OFF_REQUIRES_SYSTEM` — a normal APK cannot do these |
 
@@ -69,7 +69,10 @@ undocumented device behaviour.
 return `{ volume: { level, max, percent, muted } }`; `GET_APPS` returns
 `{ apps: [{ packageName, label, icon? }] }`; `GET_STATE` returns
 `{ volume, connection, device, activity, timestamp }` where `activity` is the
-same live block as in `STATE`.
+same live block as in `STATE` and `device` includes `canDrawOverlays?` and
+`accessibilityOverlayAvailable?` — true when the corresponding on-screen
+banner path was verified to work on this firmware (the dashboard uses them
+for the "banner ready" hint).
 
 The device pushes a `STATE` whenever the volume changes, the screen turns on
 or off, the foreground app changes, or every ~30 s so usage counters stay

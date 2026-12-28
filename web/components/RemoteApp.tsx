@@ -361,7 +361,11 @@ export function RemoteApp() {
               disabled={!remote.deviceOnline}
               sending={notifySending}
               onSend={handleSendNotification}
-              bannerReady={remote.device?.canDrawOverlays ?? null}
+              bannerReady={
+                (remote.device?.canDrawOverlays ||
+                  remote.device?.accessibilityOverlayAvailable) ??
+                null
+              }
             />
             <AppLauncher
               apps={remote.apps}

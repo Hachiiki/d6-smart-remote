@@ -11,7 +11,8 @@ extends that to the project itself.
 | Wire protocol (`shared/protocol`) | Unit-tested (validation, fuzzing, closed-schema rejection) |
 | Relay (pairing, epochs, rate limits, origin checks, multi-remote sessions) | 23 unit tests pass; production build passes |
 | Web dashboard | Typechecked; full remote UI exercised end-to-end against a live relay using `scripts/d6-demo-device.js` (volume, apps, navigation, pairing, TV notifications, live activity cards) |
-| Android app build | `assembleDebug` compiles; unit tests pass (protocol, validator, pairing code, backoff, updater parsing/version compare) |
+| Android app build | `assembleDebug` compiles; unit tests pass (protocol, validator, pairing code, backoff, updater parsing/version compare, banner window lifecycle, delivery fallback chain) |
+| Accessibility overlay banners (`TYPE_ACCESSIBILITY_OVERLAY`) | Implemented with a connect-time probe that verifies real window support and a full fallback chain; JVM-tested; **requires hardware verification on the D6 (Android 12, `D6_Android12_20240814-1740`) — see [ACCESSIBILITY-OVERLAY.md](ACCESSIBILITY-OVERLAY.md)** |
 | **Android app on physical D6 hardware** | **Not yet verified.** Everything below marked "requires hardware verification" |
 
 ## Things a normal APK cannot do (by design)
@@ -50,14 +51,22 @@ These fail with explicit codes; they are not bugs:
 - **Boot receiver / foreground service persistence** on the D6's firmware:
   OEM battery/stamina managers sometimes kill foreground services.
 - **HDMI-CEC side effects** (wake on `WAKE`, volume ownership) vary by TV.
-- **TV notifications** (`SHOW_NOTIFICATION`): delivered overlay-first —
-  when "Display over other apps" is allowed, the app draws an on-screen
-  banner itself (guaranteed visible on any firmware). The system
-  notification fallback still depends on the TV firmware's heads-up
-  renderer, which many uncertified sticks lack; Android 13+ additionally
-  needs the notification runtime permission granted once, otherwise the
-  command fails honestly with `NOTIFICATION_BLOCKED`. The result message
-  always states which path was taken.
+- **TV notifications** (`SHOW_NOTIFICATION`): delivered overlay-first with a
+  three-level chain — (1) the app's own banner over the current app when
+  "Display over other apps" is allowed, (2) an accessibility overlay banner
+  (`TYPE_ACCESSIBILITY_OVERLAY`) drawn by the enabled D6 Remote Control
+  accessibility service — the only overlay path on firmware like the D6
+  Android 12 build, whose settings lack the "Display over other apps"
+  screen — and (3) the system notification fallback. The overlay paths are
+  verified by real window attaches (never assumed from the service being
+  enabled), and the system notification still depends on the TV firmware's
+  heads-up renderer, which many uncertified sticks lack; Android 13+
+  additionally needs the notification runtime permission granted once,
+  otherwise the command fails honestly with `NOTIFICATION_BLOCKED`. The
+  result message always states which path was taken. Whether the D6's
+  firmware actually allows `TYPE_ACCESSIBILITY_OVERLAY` must be confirmed
+  with the test procedure in
+  [ACCESSIBILITY-OVERLAY.md](ACCESSIBILITY-OVERLAY.md).
 - **Usage counters**: screen on/off is tracked from `SCREEN_ON/OFF`
   broadcasts while the foreground service lives; time before the app was
   first installed (or across service kills) is not back-filled, and a session

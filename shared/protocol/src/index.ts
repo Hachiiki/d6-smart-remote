@@ -131,6 +131,12 @@ export interface DeviceInfo {
   lastCommunicationAt?: number | null;
   /** When true, TV messages pop up as an on-screen banner (overlay allowed). */
   canDrawOverlays?: boolean | null;
+  /**
+   * When true, the enabled accessibility service verified that
+   * TYPE_ACCESSIBILITY_OVERLAY windows work on this firmware, so messages
+   * pop up on screen even without the "Display over other apps" grant.
+   */
+  accessibilityOverlayAvailable?: boolean | null;
 }
 
 export interface StatePayload {

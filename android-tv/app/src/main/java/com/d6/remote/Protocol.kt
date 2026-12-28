@@ -73,6 +73,12 @@ data class DeviceInfoPayload(
     val lastCommunicationAt: Long? = null,
     /** When true, TV messages pop up as an on-screen banner (overlay allowed). */
     val canDrawOverlays: Boolean? = null,
+    /**
+     * When true, the enabled accessibility service verified that
+     * TYPE_ACCESSIBILITY_OVERLAY windows work on this firmware, so messages
+     * pop up on screen even without "Display over other apps" permission.
+     */
+    val accessibilityOverlayAvailable: Boolean? = null,
 )
 
 data class ConnectionInfoPayload(

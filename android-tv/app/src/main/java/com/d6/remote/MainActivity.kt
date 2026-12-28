@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textVolume: TextView
     private lateinit var textDeviceInfo: TextView
     private lateinit var textAccessibilityStatus: TextView
+    private lateinit var textOverlayDiagnostics: TextView
     private lateinit var textOverlayStatus: TextView
     private lateinit var textWebUrl: TextView
     private lateinit var textLastCommunication: TextView
@@ -140,6 +141,7 @@ class MainActivity : AppCompatActivity() {
         textVolume = findViewById(R.id.text_volume)
         textDeviceInfo = findViewById(R.id.text_device_info)
         textAccessibilityStatus = findViewById(R.id.text_accessibility_status)
+        textOverlayDiagnostics = findViewById(R.id.text_overlay_diagnostics)
         textOverlayStatus = findViewById(R.id.text_overlay_status)
         textWebUrl = findViewById(R.id.text_web_url)
         textLastCommunication = findViewById(R.id.text_last_communication)
@@ -410,6 +412,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 getString(R.string.accessibility_disabled)
             }
+        renderOverlayDiagnostics()
         textOverlayStatus.text =
             if (Settings.canDrawOverlays(this)) {
                 getString(R.string.overlay_enabled)
@@ -417,6 +420,52 @@ class MainActivity : AppCompatActivity() {
                 getString(R.string.overlay_disabled)
             }
         renderLastCommunication()
+    }
+
+    /**
+     * Small overlay delivery diagnostics inside the existing accessibility
+     * card: banner availability (verified by a real window attach), the
+     * method that delivered the last message, and the last overlay error.
+     */
+    private fun renderOverlayDiagnostics() {
+        val lines = StringBuilder()
+        lines.append(
+            when (RemoteAccessibilityService.overlayAvailable) {
+                true -> getString(R.string.overlay_diag_available)
+                false -> getString(
+                    R.string.overlay_diag_unavailable,
+                    RemoteAccessibilityService.lastOverlayError
+                        ?: OverlayDiagnostics.lastOverlayError
+                        ?: "unknown error",
+                )
+                null -> getString(R.string.overlay_diag_unknown)
+            }
+        )
+        lines.append('\n')
+        val method = OverlayDiagnostics.lastDeliveryMethod
+        lines.append(
+            if (method == null) {
+                getString(R.string.overlay_diag_never)
+            } else {
+                getString(
+                    R.string.overlay_diag_last,
+                    deliveryLabel(method),
+                    relativeTime(OverlayDiagnostics.lastDeliveryAt),
+                )
+            },
+        )
+        OverlayDiagnostics.lastOverlayError?.let { error ->
+            lines.append('\n')
+            lines.append(getString(R.string.overlay_diag_error, error))
+        }
+        textOverlayDiagnostics.text = lines.toString()
+    }
+
+    private fun deliveryLabel(method: DeliveryMethod): String = when (method) {
+        DeliveryMethod.APP_OVERLAY -> getString(R.string.delivery_app_overlay)
+        DeliveryMethod.ACCESSIBILITY_OVERLAY ->
+            getString(R.string.delivery_accessibility_overlay)
+        DeliveryMethod.NOTIFICATION -> getString(R.string.delivery_notification)
     }
 
     private fun stateLabel(state: ConnectionState): String = when (state) {

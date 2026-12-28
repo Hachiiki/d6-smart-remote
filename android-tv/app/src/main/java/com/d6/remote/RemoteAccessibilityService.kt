@@ -2,9 +2,16 @@ package com.d6.remote
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Context
 import android.content.Intent
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.concurrent.CountDownLatch
@@ -21,12 +28,23 @@ import java.util.concurrent.TimeUnit
  *
  * The service inspects the focus tree of the active window only; it never
  * reads or stores screen text.
+ *
+ * It also draws message banners from the paired web remote in a
+ * TYPE_ACCESSIBILITY_OVERLAY window — the only overlay mechanism available
+ * on firmware where the "Display over other apps" settings screen does not
+ * exist. That window type needs no
+ * SYSTEM_ALERT_WINDOW permission; the system only accepts it while this
+ * service is connected, and it is never assumed to work: a silent probe at
+ * connect time records whether the firmware actually allows it, and every
+ * real attach is verified before success is reported.
  */
 class RemoteAccessibilityService : AccessibilityService() {
     companion object {
         // Short enough that no launcher can read it as a long press
         // (the platform long-press timeout is ~400 ms).
         private const val TAP_MS = 48L
+
+        private const val TOP_OFFSET_DP = 48
 
         @Volatile
         var instance: RemoteAccessibilityService? = null
@@ -38,11 +56,49 @@ class RemoteAccessibilityService : AccessibilityService() {
 
         val isEnabled: Boolean
             get() = instance != null
+
+        /**
+         * Result of the silent TYPE_ACCESSIBILITY_OVERLAY probe run when the
+         * service connects: null until probed, then true/false per the real
+         * window attach. An enabled service alone does NOT prove the OEM
+         * firmware allows accessibility overlay windows — this does.
+         */
+        @Volatile
+        var overlayAvailable: Boolean? = null
+            private set
+
+        /** Last error from an overlay window attach (probe or banner). */
+        @Volatile
+        var lastOverlayError: String? = null
+            private set
+
+        /** True when the service is connected AND the probe succeeded. */
+        val isOverlayAvailable: Boolean
+            get() = instance != null && overlayAvailable == true
+
+        /**
+         * Shows a message banner in a TYPE_ACCESSIBILITY_OVERLAY window.
+         * Returns false when the service is not connected or the window
+         * could not be attached, so the caller falls back to a notification.
+         */
+        fun tryShowOverlayBanner(title: String, message: String): Boolean =
+            instance?.showBanner(title, message) ?: false
     }
+
+    private lateinit var banner: OverlayBannerController
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // Create the banner controller and probe real overlay support
+        // BEFORE publishing the instance, so anyone who sees instance !=
+        // null finds a fully initialized service.
+        banner = createBannerController()
+        probeOverlaySupport()
         instance = this
+        OverlayLog.i(
+            "Accessibility service connected; " +
+                "TYPE_ACCESSIBILITY_OVERLAY available=$overlayAvailable",
+        )
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -54,16 +110,109 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent): Boolean {
+        detachOverlay("service unbound")
         instance = null
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        detachOverlay("service destroyed")
         instance = null
         super.onDestroy()
     }
 
     fun performGlobal(action: Int): Boolean = performGlobalAction(action)
+
+    /**
+     * Draws a banner with the message from the paired browser above other
+     * applications in a TYPE_ACCESSIBILITY_OVERLAY window. Synchronous and
+     * honest: returns true only after the window was really attached.
+     */
+    fun showBanner(title: String, message: String): Boolean = try {
+        banner.tryShow(title, message)
+    } catch (error: Exception) {
+        OverlayLog.w("Accessibility overlay banner failed unexpectedly", error.message)
+        false
+    }
+
+    // ------------------------------------------------------------------
+    // Accessibility overlay plumbing
+    // ------------------------------------------------------------------
+
+    private fun createBannerController(): OverlayBannerController =
+        OverlayBannerController(
+            windowType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            host = WindowManagerHost(
+                getSystemService(Context.WINDOW_SERVICE) as WindowManager,
+            ),
+            scheduler = HandlerScheduler(Handler(Looper.getMainLooper())),
+            presenter = TvBannerPresenter(this),
+            topOffsetPx = dpToPx(this, TOP_OFFSET_DP),
+            defaultDurationMs = OverlayBannerController.DEFAULT_DURATION_MS,
+            onEvent = { event -> onOverlayEvent(event) },
+        )
+
+    private fun onOverlayEvent(event: BannerEvent) {
+        when (event) {
+            is BannerEvent.Shown ->
+                OverlayLog.i("Accessibility overlay banner attached")
+            is BannerEvent.Dismissed ->
+                OverlayLog.i("Accessibility overlay banner dismissed")
+            is BannerEvent.AttachFailed -> {
+                lastOverlayError = event.error
+                OverlayDiagnostics.recordOverlayError(event.error)
+                OverlayLog.w("Accessibility overlay attach failed", event.error)
+            }
+        }
+    }
+
+    /**
+     * Verifies with a real window attach that this firmware actually allows
+     * TYPE_ACCESSIBILITY_OVERLAY: adds a 1 px, fully transparent,
+     * non-touchable window and removes it immediately. A firmware that
+     * blocks the type throws here and we record that honestly; the probe
+     * never shows anything to the user.
+     */
+    private fun probeOverlaySupport() {
+        val manager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val probe = View(this)
+        val params = WindowManager.LayoutParams(
+            1,
+            1,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
+        try {
+            manager.addView(probe, params)
+            manager.removeView(probe)
+            overlayAvailable = true
+            lastOverlayError = null
+        } catch (error: Exception) {
+            overlayAvailable = false
+            lastOverlayError = error.message ?: error.javaClass.simpleName
+            OverlayLog.w(
+                "TYPE_ACCESSIBILITY_OVERLAY probe failed; " +
+                    "on-screen banners will fall back to notifications",
+                lastOverlayError,
+            )
+        }
+    }
+
+    /** Removes any attached banner when the service goes away. */
+    private fun detachOverlay(reason: String) {
+        if (this::banner.isInitialized) {
+            try {
+                banner.dismissAll()
+            } catch (error: Exception) {
+                OverlayLog.w("Failed to detach overlay on $reason", error.message)
+            }
+        }
+        OverlayLog.i("Accessibility service disconnecting ($reason); overlay detached")
+    }
 
     /**
      * Move the input focus one step in the given direction
