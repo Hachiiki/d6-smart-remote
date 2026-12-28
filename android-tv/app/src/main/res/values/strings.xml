@@ -10,7 +10,7 @@
 
     <string name="accessibility_label">D6 Remote Control</string>
     <string name="accessibility_summary">Lets the D6 Remote app send D-pad, Back and Home commands to the TV.</string>
-    <string name="accessibility_description">Required for remote navigation. Moves focus between the on-screen items of the active window and clicks the focused item. It does not read or store screen text and does not intercept the physical remote.</string>
+    <string name="accessibility_description">Required for remote navigation. Moves focus between the on-screen items of the active window and clicks the focused item. It does not read or store screen text and does not intercept the physical remote. It also displays message banners over other apps when the regular overlay permission is unavailable.</string>
 
     <string name="status_idle">Stopped</string>
     <string name="status_connecting">Connecting…</string>
@@ -55,15 +55,26 @@
     <string name="updates_download_failed">Download failed: %1$s</string>
 
     <string name="accessibility_title">Accessibility service</string>
-    <string name="accessibility_enabled">Enabled. D-pad, Back and Home commands are available.</string>
+    <string name="accessibility_enabled">Enabled. D-pad, Back and Home commands are available, and message banners can be drawn over other apps.</string>
     <string name="accessibility_disabled">Not enabled. Navigation commands will fail until you turn on D6 Remote Control in Accessibility settings.</string>
     <string name="button_accessibility">Open accessibility settings</string>
 
     <string name="overlay_title">Display over other apps</string>
     <string name="overlay_enabled">Allowed. Messages from the web remote pop up as a banner over anything playing, and apps can be launched while D6 Remote is in the background.</string>
-    <string name="overlay_disabled">Not allowed yet. One-time setup: press the button below and allow it on the next screen. Until then, messages are sent as system notifications (which some TV sticks never show) and app launches from the dashboard may be blocked.</string>
+    <string name="overlay_disabled">Not allowed yet. On this firmware the setting may not exist at all — messages then pop up through the accessibility overlay (see the Message delivery card) or as system notifications.</string>
     <string name="button_overlay">Allow display over other apps</string>
     <string name="overlay_unavailable">Overlay settings are not available on this device.</string>
+
+    <string name="delivery_title">Message delivery</string>
+    <string name="delivery_accessibility_on">Accessibility service: connected</string>
+    <string name="delivery_accessibility_off">Accessibility service: not enabled — turn on D6 Remote in Accessibility settings so messages can pop up over other apps</string>
+    <string name="delivery_overlay_ready">Accessibility overlay: available — messages can appear over other apps</string>
+    <string name="delivery_overlay_not_ready">Accessibility overlay: not available</string>
+    <string name="delivery_app_overlay_allowed">App overlay: allowed (first choice for messages)</string>
+    <string name="delivery_app_overlay_denied">App overlay: not permitted on this device (messages use the accessibility overlay or notifications)</string>
+    <string name="delivery_last_none">Last message: none delivered yet</string>
+    <string name="delivery_last">Last message: %1$s (%2$s)</string>
+    <string name="delivery_last_error">Last overlay error: %1$s</string>
 
     <string name="relay_title">Relay server</string>
     <string name="relay_url_label">Relay WebSocket URL</string>

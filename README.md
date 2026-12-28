@@ -15,10 +15,18 @@ traffic between them.
 - **Up to 3 remotes at once** — pair a second (and third) browser with an
   additional code from the TV's **New code** button; every paired remote
   sees the same live state and the dashboard shows how many slots are in
-  use. A 4th browser is refused with a clear message, logging out frees
-  the slot, and **Reset pairing** on the TV still kicks everyone.
-- **Message the TV** — compose a custom heads-up notification (title + text,
-  or one-tap quick messages) that pops up on the TV screen.
+  use. A 4th browser is refused with a clear message, logging out frees the
+  slot, and **Reset pairing** on the TV still kicks everyone.
+- **Message the TV** — compose a custom heads-up message (title + text,
+  or one-tap quick messages) that pops up on the TV screen. It is drawn as
+  a real banner over whatever is playing: through the regular app overlay
+  when "Display over other apps" is granted, otherwise through the
+  accessibility overlay (`TYPE_ACCESSIBILITY_OVERLAY`, no extra permission)
+  — which works on D6 firmware whose overlay settings screen does not
+  exist — and finally as a system notification. The TV app's **Message
+  delivery** card shows which path this firmware can use and which one
+  delivered the last message. Details:
+  [docs/ACCESSIBILITY-OVERLAY.md](docs/ACCESSIBILITY-OVERLAY.md).
 - **Auto-update from GitHub Releases** — the TV app checks
   [github.com/Hachiiki/d6-smart-remote/releases](https://github.com/Hachiiki/d6-smart-remote/releases)
   once a day, shows an "Update available" card, downloads the new APK and
@@ -75,7 +83,7 @@ auditable surface for what a paired browser may do.
 | `android-tv/` | Kotlin app (minSdk 26, targetSdk 33, foreground service, OkHttp WebSocket client) |
 | `shared/protocol/` | Single source of truth for the wire protocol, used by both web and tests |
 | `scripts/` | `d6-demo-device.js` (mock device, no hardware needed), `setup-android-linux.sh` (CLI toolchain) |
-| `docs/` | Install guide, protocol spec, security notes, deployment guide, known limitations |
+| `docs/` | Install guide, protocol spec, security notes, deployment guide, accessibility overlay guide, known limitations |
 | `.github/workflows/` | CI: Android build + tests, web tests, auto-release of version bumps |
 
 ## Quick start (2 minutes, no hardware)
@@ -115,7 +123,9 @@ naps, and ticking usage counters.
 3. On the TV: open **D6 Remote** and set the *Relay WebSocket URL* to your
    deployment's full device endpoint, e.g.
    `wss://d6remote.onrender.com/ws/device` (editable in-app).
-4. For D-pad navigation, enable the app in **Settings → Accessibility**.
+4. For D-pad navigation **and** on-screen message banners, enable the app in
+   **Settings → Accessibility** (on firmware without the "Display over other
+   apps" screen this is the only way messages can pop up over other apps).
 5. Pair from the browser with the code shown on the TV.
 
 Full walkthrough: [docs/INSTALL.md](docs/INSTALL.md).
@@ -176,10 +186,15 @@ Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
   flow was exercised against a live relay using the mock device above.
 - Android app: compiles (`assembleDebug` + signed `assembleRelease`) and
   passes its unit tests
-  (protocol, command validator, pairing code, backoff). **It has not yet been
-  run on physical D6 hardware** — every hardware-dependent behaviour is marked
-  "requires verification on a physical D6" in
-  [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+  (protocol, command validator, pairing code, backoff, updater parsing and
+  version compare, banner controller lifecycle — replacement, auto-dismiss,
+  rapid messages, stale dismissals, attach/detach failures —, message
+  delivery fallback policy, overlay diagnostics, and overlay window rules).
+  **It has not yet been run on physical D6 hardware** — every
+  hardware-dependent behaviour is marked "requires verification on a physical
+  D6" in [docs/LIMITATIONS.md](docs/LIMITATIONS.md), and the accessibility
+  overlay has a dedicated device-test procedure in
+  [docs/ACCESSIBILITY-OVERLAY.md](docs/ACCESSIBILITY-OVERLAY.md).
 
 ## License
 

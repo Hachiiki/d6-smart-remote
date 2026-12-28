@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textDeviceInfo: TextView
     private lateinit var textAccessibilityStatus: TextView
     private lateinit var textOverlayStatus: TextView
+    private lateinit var textDeliveryStatus: TextView
     private lateinit var textWebUrl: TextView
     private lateinit var textLastCommunication: TextView
     private lateinit var textUpdateStatus: TextView
@@ -84,6 +85,7 @@ class MainActivity : AppCompatActivity() {
     private val tick = object : Runnable {
         override fun run() {
             renderLastCommunication()
+            renderDeliveryStatus()
             handler.postDelayed(this, 1_000)
         }
     }
@@ -141,6 +143,7 @@ class MainActivity : AppCompatActivity() {
         textDeviceInfo = findViewById(R.id.text_device_info)
         textAccessibilityStatus = findViewById(R.id.text_accessibility_status)
         textOverlayStatus = findViewById(R.id.text_overlay_status)
+        textDeliveryStatus = findViewById(R.id.text_delivery_status)
         textWebUrl = findViewById(R.id.text_web_url)
         textLastCommunication = findViewById(R.id.text_last_communication)
         editRelayUrl = findViewById(R.id.edit_relay_url)
@@ -393,6 +396,46 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    // ------------------------------------------------------------------
+    // Message delivery diagnostics
+    // ------------------------------------------------------------------
+
+    /**
+     * Live "Message delivery" card: which banner paths this firmware can
+     * use, and which one delivered the last message. Refreshed every second
+     * while the app is open so it can be watched while sending messages from
+     * the web remote.
+     */
+    private fun renderDeliveryStatus() {
+        val accessibility = if (RemoteAccessibilityService.isEnabled) {
+            getString(R.string.delivery_accessibility_on)
+        } else {
+            getString(R.string.delivery_accessibility_off)
+        }
+        val overlay = if (RemoteAccessibilityService.isOverlayAvailable) {
+            getString(R.string.delivery_overlay_ready)
+        } else {
+            getString(R.string.delivery_overlay_not_ready)
+        }
+        val appOverlay = if (Settings.canDrawOverlays(this)) {
+            getString(R.string.delivery_app_overlay_allowed)
+        } else {
+            getString(R.string.delivery_app_overlay_denied)
+        }
+        val last = OverlayDiagnostics.lastDeliveryMethod?.let { method ->
+            getString(
+                R.string.delivery_last,
+                method,
+                relativeTime(OverlayDiagnostics.lastDeliveredAtMs.takeIf { it > 0 }),
+            )
+        } ?: getString(R.string.delivery_last_none)
+        val error = OverlayDiagnostics.lastOverlayError?.let {
+            "\n" + getString(R.string.delivery_last_error, it)
+        } ?: ""
+        textDeliveryStatus.text =
+            accessibility + "\n" + overlay + "\n" + appOverlay + "\n" + last + error
+    }
+
     private fun updateUi() {
         val info = DeviceInfo.get(this, "idle", null)
         textDeviceInfo.text = getString(
@@ -417,6 +460,7 @@ class MainActivity : AppCompatActivity() {
                 getString(R.string.overlay_disabled)
             }
         renderLastCommunication()
+        renderDeliveryStatus()
     }
 
     private fun stateLabel(state: ConnectionState): String = when (state) {

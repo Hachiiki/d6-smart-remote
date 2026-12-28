@@ -5,6 +5,8 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
+import android.util.Log
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.concurrent.CountDownLatch
@@ -19,14 +21,28 @@ import java.util.concurrent.TimeUnit
  * focusable item in the requested direction, and move the input focus there.
  * OK is ACTION_CLICK on the focused item.
  *
+ * Since the accessibility-overlay feature, the service has a second job:
+ * it hosts the TV message banner in a TYPE_ACCESSIBILITY_OVERLAY window.
+ * On firmware whose "Display over other apps" settings screen does not exist
+ * (the D6 reports "Overlay settings are not available on this device", so
+ * Settings.canDrawOverlays() is permanently false), this is the only way to
+ * draw a banner over other applications. The overlay window needs no extra
+ * permission: the user's consent is enabling this service in Accessibility
+ * settings, which D6 Remote requires anyway for navigation. The window is
+ * non-focusable and non-touchable, so it never interferes with D-pad
+ * navigation, the remote control, or the app underneath.
+ *
  * The service inspects the focus tree of the active window only; it never
- * reads or stores screen text.
+ * reads or stores screen text. Banner windows are removed in onUnbind and
+ * onDestroy so no view outlives the service.
  */
 class RemoteAccessibilityService : AccessibilityService() {
     companion object {
         // Short enough that no launcher can read it as a long press
         // (the platform long-press timeout is ~400 ms).
         private const val TAP_MS = 48L
+
+        private const val TAG = "D6Accessibility"
 
         @Volatile
         var instance: RemoteAccessibilityService? = null
@@ -38,11 +54,48 @@ class RemoteAccessibilityService : AccessibilityService() {
 
         val isEnabled: Boolean
             get() = instance != null
+
+        /**
+         * True when the service is connected AND its overlay banner is
+         * initialized — the honest answer to "can this firmware host an
+         * accessibility overlay?". It still does not guarantee that a
+         * specific window will be accepted; every display attempt is
+         * verified individually and falls back if it fails.
+         */
+        val isOverlayAvailable: Boolean
+            get() = instance?.banner != null
+
+        /**
+         * Shows a banner through TYPE_ACCESSIBILITY_OVERLAY. Returns false
+         * when the service is not connected or the firmware refused the
+         * window — the caller (TvNotifier) then falls back to the
+         * notification path.
+         */
+        fun showBanner(
+            title: String,
+            message: String,
+            durationMs: Long = BannerController.DEFAULT_DURATION_MS,
+        ): Boolean = instance?.showBannerInternal(title, message, durationMs) ?: false
+
+        /** Removes the banner immediately (also used on service teardown). */
+        fun dismissBanner() {
+            instance?.detachBanner()
+        }
     }
+
+    /** Created in onServiceConnected; null when the overlay is unavailable. */
+    private var banner: BannerController? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        banner = createBanner()
+        OverlayDiagnostics.onAccessibilityServiceChanged(connected = true, overlayReady = banner != null)
+        if (banner != null) {
+            Log.i(TAG, "Service connected; accessibility overlay banner ready")
+        } else {
+            Log.w(TAG, "Service connected, but the accessibility overlay banner is unavailable")
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -54,14 +107,82 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent): Boolean {
+        Log.i(TAG, "Service disconnected (unbind); removing any banner window")
+        detachBanner()
         instance = null
+        OverlayDiagnostics.onAccessibilityServiceChanged(connected = false, overlayReady = false)
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        Log.i(TAG, "Service destroyed; removing any banner window")
+        detachBanner()
         instance = null
+        OverlayDiagnostics.onAccessibilityServiceChanged(connected = false, overlayReady = false)
         super.onDestroy()
     }
+
+    // ------------------------------------------------------------------
+    // Accessibility overlay banner
+    // ------------------------------------------------------------------
+
+    /**
+     * Attempts to display a banner via TYPE_ACCESSIBILITY_OVERLAY. Called on
+     * the command executor's worker thread; BannerController marshals the
+     * window operation to the main thread and reports honestly whether the
+     * window was attached.
+     */
+    private fun showBannerInternal(title: String, message: String, durationMs: Long): Boolean {
+        val controller = banner ?: return false
+        val shown = controller.show(title, message, durationMs)
+        if (shown) {
+            Log.i(TAG, "Accessibility overlay attached for ${durationMs} ms")
+        } else {
+            val error = controller.lastError ?: "the window was refused without an error"
+            OverlayDiagnostics.onOverlayError("accessibility overlay: $error")
+            Log.w(TAG, "Accessibility overlay attach failed: $error")
+        }
+        return shown
+    }
+
+    /** Builds the banner controller; null when this firmware cannot host one. */
+    private fun createBanner(): BannerController? {
+        val manager = try {
+            windowManager
+        } catch (error: Exception) {
+            Log.w(TAG, "WindowManager unavailable: ${error.javaClass.simpleName}")
+            OverlayDiagnostics.onOverlayError("accessibility overlay: no WindowManager")
+            return null
+        }
+        if (manager == null) {
+            OverlayDiagnostics.onOverlayError("accessibility overlay: no WindowManager")
+            return null
+        }
+        return BannerController(
+            host = WindowBannerHost(
+                context = this,
+                windowManager = manager,
+                windowType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            ),
+            scheduler = MainThreadScheduler(),
+        ).apply {
+            onDismissed = { Log.i(TAG, "Accessibility overlay banner dismissed after its duration") }
+        }
+    }
+
+    /** Removes any attached banner so no window outlives the service. */
+    private fun detachBanner() {
+        try {
+            banner?.dismiss()
+        } catch (error: Exception) {
+            Log.w(TAG, "Banner detach failed: ${error.javaClass.simpleName}")
+        }
+        banner = null
+    }
+
+    // ------------------------------------------------------------------
+    // Navigation (unchanged)
+    // ------------------------------------------------------------------
 
     fun performGlobal(action: Int): Boolean = performGlobalAction(action)
 
