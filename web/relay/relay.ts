@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -14,6 +14,7 @@ import {
   COMMAND_TIMEOUT_MS,
   DEVICE_TOKEN_TTL_SECONDS,
   isRecord,
+  MAX_CLIENT_SESSIONS,
   parseEnvelope,
   ProtocolError,
   serializeEnvelope,
@@ -68,9 +69,18 @@ interface ClientConn {
   deviceId: string;
   deviceName: string;
   epoch: string;
+  /** Browser session slot this socket belongs to (from the client token). */
+  sid: string;
   alive: boolean;
   limiter: RateLimiter;
   pending: Map<string, { timer: NodeJS.Timeout; action: string }>;
+}
+
+/** One paired browser: a session slot on a device, identified by token sid. */
+interface ClientSession {
+  sid: string;
+  epoch: string;
+  pairedAt: number;
 }
 
 interface PendingPairing {
@@ -107,6 +117,8 @@ export class Relay {
   private readonly devices = new Map<string, DeviceConn>();
   private readonly deviceSockets = new Set<DeviceConn>();
   private readonly clients = new Set<ClientConn>();
+  /** Paired browser sessions per device: deviceId -> sid -> session. */
+  private readonly sessions = new Map<string, Map<string, ClientSession>>();
   private readonly pendingByCode = new Map<string, PendingPairing>();
   private readonly pendingByDevice = new Map<string, string>();
   private readonly pairingLimiter = new RateLimiter(10, 60_000);
@@ -159,6 +171,7 @@ export class Relay {
           uptimeSeconds: Math.round(process.uptime()),
           devices: this.devices.size,
           clients: this.clients.size,
+          clientSessions: this.countAllSessions(),
           protocolVersion: 1,
         });
         return true;
@@ -187,8 +200,7 @@ export class Relay {
           });
           return true;
         }
-        this.clearCookie(res);
-        this.sendJson(res, 200, { ok: true });
+        this.handleLogout(req, res);
         return true;
       case '/api/release': {
         if (req.method !== 'GET') {
@@ -249,7 +261,17 @@ export class Relay {
         this.rejectUpgrade(socket, 401, 'Unauthorized');
         return;
       }
-      this.wss.handleUpgrade(req, socket, head, (ws) => this.onClientSocket(ws, claims));
+      // Multi-browser slots: re-register a known session the relay forgot
+      // after a restart, but refuse to resurrect more than the cap.
+      const sid = claims.sid ?? legacySid(token ?? '');
+      if (!this.sessions.get(claims.sub)?.has(sid)) {
+        if (this.countSessions(claims.sub, claims.epoch) >= MAX_CLIENT_SESSIONS) {
+          this.rejectUpgrade(socket, 403, 'Too many paired browsers');
+          return;
+        }
+        this.registerSession(claims.sub, sid, claims.epoch);
+      }
+      this.wss.handleUpgrade(req, socket, head, (ws) => this.onClientSocket(ws, claims, sid));
       return;
     }
 
@@ -275,6 +297,7 @@ export class Relay {
     this.deviceSockets.clear();
     this.devices.clear();
     this.clients.clear();
+    this.sessions.clear();
     this.pendingByCode.clear();
     this.pendingByDevice.clear();
     this.wss.close();
@@ -424,8 +447,46 @@ export class Relay {
       const payload = assertPairRequestPayload(envelope.payload);
 
       // A pending device may request a fresh code, but a paired device may not
-      // re-pair on the same socket.
-      if (conn.authenticated && (conn.paired || conn.deviceId !== payload.deviceId)) {
+      // re-pair on the same socket — except to offer an *additional* code so a
+      // second or third browser can join without kicking the paired ones.
+      if (conn.authenticated && conn.deviceId !== payload.deviceId) {
+        this.sendError(conn.ws, 'ALREADY_AUTHENTICATED', 'Device is already authenticated');
+        this.closeSocket(conn.ws, 1008, 'Already authenticated');
+        return;
+      }
+      if (
+        conn.authenticated &&
+        conn.paired &&
+        this.devices.get(payload.deviceId) === conn
+      ) {
+        // Add-remote flow: the device stays paired and registered; the relay
+        // just issues a code that pairs a browser into the current epoch.
+        const previousCode = this.pendingByDevice.get(payload.deviceId);
+        if (previousCode) this.removePending(previousCode);
+
+        const code = generatePairingCode();
+        const expiresAt = this.now() + this.pairingTtlMs;
+        conn.lastSeen = this.now();
+        this.pendingByCode.set(code, {
+          code,
+          deviceId: payload.deviceId,
+          deviceName: payload.deviceName,
+          appVersion: payload.appVersion,
+          conn,
+          expiresAt,
+        });
+        this.pendingByDevice.set(payload.deviceId, code);
+
+        this.send(
+          conn.ws,
+          serializeEnvelope('PAIR_PENDING', { code, expiresAt }),
+        );
+        this.logger.log(
+          `[relay] additional pairing code issued for ${conn.deviceName} (${shortId(conn.deviceId)})`,
+        );
+        return;
+      }
+      if (conn.authenticated && conn.paired) {
         this.sendError(conn.ws, 'ALREADY_AUTHENTICATED', 'Device is already authenticated');
         this.closeSocket(conn.ws, 1008, 'Already authenticated');
         return;
@@ -589,12 +650,13 @@ export class Relay {
   // Browser socket
   // ---------------------------------------------------------------------------
 
-  private onClientSocket(ws: WebSocket, claims: TokenClaims): void {
+  private onClientSocket(ws: WebSocket, claims: TokenClaims, sid: string): void {
     const client: ClientConn = {
       ws,
       deviceId: claims.sub,
       deviceName: claims.name ?? 'D6',
       epoch: claims.epoch,
+      sid,
       alive: true,
       limiter: new RateLimiter(240, 10_000),
       pending: new Map(),
@@ -610,8 +672,9 @@ export class Relay {
       this.logger.warn('[relay] client socket error:', error.message);
     });
 
-    const device = this.devices.get(client.deviceId);
-    this.sendDeviceStatusTo(client, Boolean(device));
+    // The status broadcast doubles as this client's initial DEVICE_STATUS and
+    // refreshes the connected-remotes count for everyone else.
+    this.sendDeviceStatus(client.deviceId, Boolean(this.devices.get(client.deviceId)));
     this.logger.log(`[relay] browser connected for ${shortId(client.deviceId)}`);
   }
 
@@ -728,6 +791,14 @@ export class Relay {
     for (const pending of client.pending.values()) clearTimeout(pending.timer);
     client.pending.clear();
     this.clients.delete(client);
+    // Refresh the connected-remotes count for the remaining browsers.
+    if (!this.closed) {
+      this.sendDeviceStatus(
+        client.deviceId,
+        Boolean(this.devices.get(client.deviceId)),
+        client.epoch,
+      );
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -804,8 +875,67 @@ export class Relay {
         return;
       }
 
-      const epoch = randomBytes(8).toString('hex');
       const iat = Math.floor(now / 1000);
+      const registered = this.devices.get(pending.deviceId);
+
+      if (registered && registered.epoch) {
+        // Additional browser joining an already-paired device: keep the
+        // current epoch so the existing browsers stay paired, cap the number
+        // of paired sessions, and hand the newcomer its own session id.
+        const epoch = registered.epoch;
+        if (this.countSessions(pending.deviceId, epoch) >= MAX_CLIENT_SESSIONS) {
+          this.sendJson(res, 409, {
+            error: {
+              code: 'TOO_MANY_CLIENTS',
+              message: `This TV already has ${MAX_CLIENT_SESSIONS} paired browsers. Ask one of them to log out, or reset pairing on the TV.`,
+            },
+          });
+          return;
+        }
+
+        const sid = randomBytes(8).toString('hex');
+        const deviceToken = this.tokens.sign({
+          sub: pending.deviceId,
+          kind: 'device',
+          epoch,
+          iat,
+          exp: iat + DEVICE_TOKEN_TTL_SECONDS,
+        });
+        const clientToken = this.tokens.sign({
+          sub: pending.deviceId,
+          kind: 'client',
+          epoch,
+          name: pending.deviceName,
+          sid,
+          iat,
+          exp: iat + CLIENT_TOKEN_TTL_SECONDS,
+        });
+
+        this.removePending(code);
+        this.registerSession(pending.deviceId, sid, epoch);
+        this.send(
+          registered.ws,
+          serializeEnvelope('PAIRED', {
+            deviceToken,
+            expiresAt: (iat + DEVICE_TOKEN_TTL_SECONDS) * 1000,
+          }),
+        );
+        this.sendDeviceStatus(pending.deviceId, true);
+
+        this.setClientCookie(res, clientToken, this.isSecureRequest(req));
+        this.sendJson(res, 200, {
+          device: { deviceId: pending.deviceId, deviceName: pending.deviceName },
+          expiresAt: (iat + CLIENT_TOKEN_TTL_SECONDS) * 1000,
+          clients: this.clientSessionsPayload(pending.deviceId),
+        });
+        this.logger.log(
+          `[relay] additional browser paired with ${pending.deviceName} (${shortId(pending.deviceId)})`,
+        );
+        return;
+      }
+
+      const epoch = randomBytes(8).toString('hex');
+      const freshSid = randomBytes(8).toString('hex');
       const deviceToken = this.tokens.sign({
         sub: pending.deviceId,
         kind: 'device',
@@ -818,6 +948,7 @@ export class Relay {
         kind: 'client',
         epoch,
         name: pending.deviceName,
+        sid: freshSid,
         iat,
         exp: iat + CLIENT_TOKEN_TTL_SECONDS,
       });
@@ -829,6 +960,10 @@ export class Relay {
       conn.appVersion = pending.appVersion;
       this.devices.set(conn.deviceId, conn);
       this.removePending(code);
+      // A fresh pairing rotates the epoch: every previously paired browser
+      // session for this device is invalidated.
+      this.sessions.delete(conn.deviceId);
+      this.registerSession(conn.deviceId, freshSid, epoch);
 
       this.send(
         conn.ws,
@@ -838,11 +973,13 @@ export class Relay {
         }),
       );
       this.closeStaleClients(conn.deviceId, epoch);
+      this.sendDeviceStatus(conn.deviceId, true);
 
       this.setClientCookie(res, clientToken, this.isSecureRequest(req));
       this.sendJson(res, 200, {
         device: { deviceId: conn.deviceId, deviceName: conn.deviceName },
         expiresAt: (iat + CLIENT_TOKEN_TTL_SECONDS) * 1000,
+        clients: this.clientSessionsPayload(conn.deviceId),
       });
       this.logger.log(
         `[relay] paired browser with ${conn.deviceName} (${shortId(conn.deviceId)})`,
@@ -890,6 +1027,7 @@ export class Relay {
   private sendDeviceStatus(deviceId: string, online: boolean, epoch?: string): void {
     const device = this.devices.get(deviceId);
     const effectiveEpoch = epoch ?? device?.epoch;
+    const clients = this.clientSessionsPayload(deviceId);
     for (const client of this.clients) {
       if (client.deviceId !== deviceId) continue;
       if (effectiveEpoch && client.epoch !== effectiveEpoch) continue;
@@ -900,6 +1038,7 @@ export class Relay {
         lastSeen: device?.lastSeen ?? null,
         appVersion: online ? (device?.appVersion ?? null) : null,
         screenOn: online ? (device?.activity?.screenOn ?? null) : null,
+        clients,
       };
       this.send(
         client.ws,
@@ -908,19 +1047,77 @@ export class Relay {
     }
   }
 
-  private sendDeviceStatusTo(client: ClientConn, online: boolean): void {
-    const device = this.devices.get(client.deviceId);
-    this.send(
-      client.ws,
-      serializeEnvelope('DEVICE_STATUS', {
-        online,
-        deviceId: client.deviceId,
-        deviceName: device?.deviceName ?? client.deviceName,
-        lastSeen: device?.lastSeen ?? null,
-        appVersion: online ? (device?.appVersion ?? null) : null,
-        screenOn: online ? (device?.activity?.screenOn ?? null) : null,
-      }),
-    );
+  // ---------------------------------------------------------------------------
+  // Browser session slots (multi-remote support)
+  // ---------------------------------------------------------------------------
+
+  private registerSession(deviceId: string, sid: string, epoch: string): void {
+    let sessions = this.sessions.get(deviceId);
+    if (!sessions) {
+      sessions = new Map();
+      this.sessions.set(deviceId, sessions);
+    }
+    sessions.set(sid, { sid, epoch, pairedAt: this.now() });
+  }
+
+  private countSessions(deviceId: string, epoch: string): number {
+    const sessions = this.sessions.get(deviceId);
+    if (!sessions) return 0;
+    let count = 0;
+    for (const session of sessions.values()) {
+      if (session.epoch === epoch) count += 1;
+    }
+    return count;
+  }
+
+  private clientSessionsPayload(deviceId: string) {
+    const device = this.devices.get(deviceId);
+    const epoch = device?.epoch;
+    return {
+      paired: epoch ? this.countSessions(deviceId, epoch) : 0,
+      connected: this.connectedClientCount(deviceId),
+      max: MAX_CLIENT_SESSIONS,
+    };
+  }
+
+  private connectedClientCount(deviceId: string): number {
+    let count = 0;
+    for (const client of this.clients) {
+      if (client.deviceId === deviceId) count += 1;
+    }
+    return count;
+  }
+
+  private countAllSessions(): number {
+    let count = 0;
+    for (const sessions of this.sessions.values()) count += sessions.size;
+    return count;
+  }
+
+  /** Frees a browser's session slot and kicks its sockets (all tabs). */
+  private releaseSession(deviceId: string, sid: string): void {
+    this.sessions.get(deviceId)?.delete(sid);
+    for (const client of this.clients) {
+      if (client.deviceId === deviceId && client.sid === sid) {
+        this.closeSocket(client.ws, 1008, 'Session removed');
+      }
+    }
+  }
+
+  private handleLogout(req: IncomingMessage, res: ServerResponse): void {
+    const token = this.readCookie(req, COOKIE_NAME);
+    const claims = token ? this.tokens.verify(token, 'client', this.now()) : null;
+    if (claims) {
+      // Free the slot this browser occupies so another one can pair.
+      this.releaseSession(claims.sub, claims.sid ?? legacySid(token ?? ''));
+      // The browser usually closes its socket before POSTing here, so the
+      // disconnect broadcast already went out with the old count — refresh
+      // the paired-remotes count for everyone still connected.
+      this.sendDeviceStatus(claims.sub, Boolean(this.devices.get(claims.sub)));
+      this.logger.log(`[relay] browser logged out for ${shortId(claims.sub)}`);
+    }
+    this.clearCookie(res);
+    this.sendJson(res, 200, { ok: true });
   }
 
   private closeStaleClients(deviceId: string, epoch: string): void {
@@ -1185,6 +1382,14 @@ function generatePairingCode(): string {
 
 function validEpoch(value: string): boolean {
   return /^[a-f0-9]{16}$/.test(value);
+}
+
+/**
+ * Stable pseudo session id for client tokens minted before multi-browser
+ * support (no sid claim): the same token always maps to the same slot.
+ */
+function legacySid(token: string): string {
+  return `legacy-${createHash('sha256').update(token).digest('hex').slice(0, 12)}`;
 }
 
 function shortId(value: string): string {

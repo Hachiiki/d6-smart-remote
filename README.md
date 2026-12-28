@@ -12,6 +12,11 @@ traffic between them.
   resting — and for how long in this session — plus a usage report: time on
   versus rested today, ticking live from counters the TV app accumulates
   (persisted across reboots, rolled over at the TV's local midnight).
+- **Up to 3 remotes at once** — pair a second (and third) browser with an
+  additional code from the TV's **New code** button; every paired remote
+  sees the same live state and the dashboard shows how many slots are in
+  use. A 4th browser is refused with a clear message, logging out frees
+  the slot, and **Reset pairing** on the TV still kicks everyone.
 - **Message the TV** — compose a custom heads-up notification (title + text,
   or one-tap quick messages) that pops up on the TV screen.
 - **Auto-update from GitHub Releases** — the TV app checks
@@ -22,17 +27,18 @@ traffic between them.
   are signed with one stable key, so updates install over the old version
   (updating from v1.1.1 or older needs one manual reinstall — the UI walks
   you through it).
-- **Remote control UI** — circular D-pad on a gradient halo, Back/Home,
-  power sheet, volume slider with mute, app launcher with icons, device info,
-  keyboard shortcuts (arrows, Enter, Esc, H, M, +/-, P). Dark aurora-glass
-  design, mobile-first, installable PWA.
+- **Remote control UI** — circular D-pad on a gradient halo with dial ticks,
+  Back/Home, power sheet, volume slider with mute, app launcher with icons and
+  filter, device info, keyboard shortcuts (arrows, Enter, Esc, H, M, +/-, P).
+  Premium aurora-glass design with a mobile status strip and desktop two-column
+  layout, installable PWA.
 - **Outbound-only device connection** — the D6 app connects out via
   `wss://`, so no port forwarding, static IP, or inbound firewall rules are
   ever needed on the stick's network.
 - **6-digit pairing** — the TV shows a code (5-minute TTL); entering it in the
   browser sets an HttpOnly `SameSite=Strict` cookie. The device token is
-  HMAC-signed and stored in the Android Keystore. Re-pairing rotates the
-  epoch and invalidates old browser sessions.
+  HMAC-signed and stored in the Android Keystore. Up to 3 browsers can stay
+  paired; a full re-pair rotates the epoch and invalidates them all.
 - **Honest failures** — when Android blocks something (deep sleep, power off,
   fixed-volume HDMI, background app launches, notifications turned off), the
   UI says exactly what happened instead of pretending it worked.
@@ -118,7 +124,7 @@ Full walkthrough: [docs/INSTALL.md](docs/INSTALL.md).
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `web-tests.yml` | push/PR touching `web/**` or `shared/**` | `npm ci`, typecheck, vitest (18 relay/protocol/security tests), `next build` |
+| `web-tests.yml` | push/PR touching `web/**` or `shared/**` | `npm ci`, typecheck, vitest (23 relay/protocol/security tests), `next build` |
 | `android-build.yml` | push/PR touching `android-tv/**` | `./gradlew assembleDebug assembleRelease testDebugUnitTest`, uploads `app-debug.apk` as an artifact |
 | `android-release.yml` | a push to main that bumps `versionName`, or a `v*` tag | builds the **signed** APK and attaches it to a public GitHub Release |
 
@@ -153,17 +159,20 @@ explanation with alternatives.
 ## Security summary
 
 6-digit one-time pairing codes (rate-limited, 5-minute TTL), HMAC-signed
-tokens with kinds and expiry (`device` 365 d, `client` 90 d), re-pair epoch
-rotation, HttpOnly `SameSite=Strict` cookie, origin enforcement in production,
-per-connection and global rate limits, a closed protocol that rejects unknown
+tokens with kinds and expiry (`device` 365 d, `client` 90 d), epoch rotation
+on a full re-pair, up to 3 paired browsers per device (`TOO_MANY_CLIENTS`
+beyond that, logout frees the slot), per-browser session ids, HttpOnly
+`SameSite=Strict` cookie, origin enforcement in production, per-connection
+and global rate limits, a closed protocol that rejects unknown
 types/actions/fields, 2 MB payload cap, and 8-second command timeouts.
 Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Verification status
 
 - Web dashboard, relay, and protocol: typechecked, production-built, and
-  covered by 18 unit tests (pairing, epochs, rate limits, origin enforcement,
-  notification commands, activity state, protocol fuzzing). The end-to-end
+  covered by 23 unit tests (pairing, epochs, rate limits, origin enforcement,
+  multi-remote sessions, notification commands, activity state, protocol
+  fuzzing). The end-to-end
   flow was exercised against a live relay using the mock device above.
 - Android app: compiles (`assembleDebug` + signed `assembleRelease`) and
   passes its unit tests

@@ -13,6 +13,9 @@ export const PROTOCOL_VERSION = 1 as const;
 export const PAIRING_CODE_LENGTH = 6;
 export const COMMAND_TIMEOUT_MS = 8_000;
 
+/** How many browsers may be paired to one device at the same time. */
+export const MAX_CLIENT_SESSIONS = 3;
+
 export const DEVICE_TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60;
 export const CLIENT_TOKEN_TTL_SECONDS = 90 * 24 * 60 * 60;
 
@@ -180,6 +183,16 @@ export interface ActivityState {
   usage: UsageState;
 }
 
+/** Live browser-session counts for a device, sent inside DEVICE_STATUS. */
+export interface ClientSessionsPayload {
+  /** Paired browser sessions (slots in use, whether connected or not). */
+  paired: number;
+  /** Browser sockets connected to the relay right now. */
+  connected: number;
+  /** Maximum paired sessions per device (MAX_CLIENT_SESSIONS). */
+  max: number;
+}
+
 export interface DeviceStatusPayload {
   online: boolean;
   deviceId: string;
@@ -189,6 +202,8 @@ export interface DeviceStatusPayload {
   appVersion?: string | null;
   /** Latest reported screen state, when known. */
   screenOn?: boolean | null;
+  /** Browser session counts for this device (multi-remote support). */
+  clients?: ClientSessionsPayload;
 }
 
 export interface ErrorPayload {
@@ -210,6 +225,8 @@ export interface TokenClaims {
   kind: 'device' | 'client';
   epoch: string;
   name?: string;
+  /** Browser session id: unique per pairing, used to cap paired browsers. */
+  sid?: string;
   iat: number;
   exp: number;
 }

@@ -15,6 +15,7 @@
     <string name="status_idle">Stopped</string>
     <string name="status_connecting">Connecting…</string>
     <string name="status_waiting">Waiting for pairing</string>
+    <string name="status_adding_remote">Adding another remote</string>
     <string name="status_connected">Paired and connected</string>
     <string name="status_reconnecting">Reconnecting…</string>
     <string name="status_error">Error: %1$s</string>
@@ -25,7 +26,9 @@
     <string name="pairing_title">Pairing</string>
     <string name="pairing_code_label">Pairing code</string>
     <string name="pairing_hint">Open the web remote on your phone and enter this code. It expires in 5 minutes.</string>
-    <string name="pairing_paired_hint">This D6 is paired. Keep the app open on the TV; it reconnects automatically.</string>
+    <string name="pairing_add_remote_hint">Enter this code on another browser or phone to add it as an extra remote (up to 3). The remotes already paired keep working.</string>
+    <string name="pairing_add_detail">This D6 stays paired and connected while it offers the extra-remote code.</string>
+    <string name="pairing_paired_hint">This D6 is paired and connected. Press “New code” to add another browser as an extra remote (up to 3 remotes can be paired at once).</string>
     <string name="pairing_idle_hint">Waiting for a relay connection.</string>
     <string name="pairing_expires">Code expires in %1$s</string>
 

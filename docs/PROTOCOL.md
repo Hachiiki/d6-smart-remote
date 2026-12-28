@@ -37,7 +37,7 @@ undocumented device behaviour.
 
 | Type | Direction | Payload |
 | --- | --- | --- |
-| `PAIR_REQUEST` | device → relay | `{ deviceId, deviceName, appVersion, protocolVersion }` |
+| `PAIR_REQUEST` | device → relay | `{ deviceId, deviceName, appVersion, protocolVersion }` — also valid from an already-paired device to offer an *additional* code (add-remote flow) |
 | `PAIR_PENDING` | relay → device | `{ code, expiresAt }` — the code to show on the TV |
 | `PAIRED` | relay → device | `{ deviceToken, expiresAt }` |
 | `HELLO` | device → relay | `{ deviceId, deviceName, appVersion, protocolVersion, deviceToken }` — reconnect with an existing token |
@@ -47,7 +47,7 @@ undocumented device behaviour.
 | `STATE` | device → relay | `{ volume, connection, timestamp, activity? }` — pushed state updates; `activity` (app v1.1+) carries `{ screenOn, foreground: { packageName, label? } | null, usage: { dayStart, onMs, restMs, sessionStartedAt } }` |
 | `HEARTBEAT` | both ways | `{ ts }` every ~20 s |
 | `HEARTBEAT_ACK` | both ways | `{ ts }` |
-| `DEVICE_STATUS` | relay → browser | `{ online, deviceId, deviceName?, lastSeen?, appVersion?, screenOn? }` |
+| `DEVICE_STATUS` | relay → browser | `{ online, deviceId, deviceName?, lastSeen?, appVersion?, screenOn?, clients? }` — `clients` (relay v1.2+) is `{ paired, connected, max }` for the multi-remote indicator |
 | `ERROR` | relay → device/browser | `{ code, message, fatal? }` |
 
 ## Commands (browser → device)
@@ -110,16 +110,24 @@ Protocol validation codes: `BAD_JSON`, `BAD_ENVELOPE`, `BAD_PAYLOAD`,
 | Heartbeat | every 20 s; client drops after 45 s without ack |
 | Pairing code TTL | 5 minutes, one code per device at a time |
 | Pairing attempts | 10 / minute / IP, 200 / minute globally |
+| Paired browsers per device | 3 — a 4th pairing gets `TOO_MANY_CLIENTS` (409); logging out frees the slot |
 | Device token | 365 days; stored in the Android Keystore |
 | Browser (client) cookie | HttpOnly, `SameSite=Strict`, 90-day signed token |
 | Max frame payload | 2 MB |
 
 ## Auth model
 
-- Tokens are HMAC-signed claims `{ sub, kind: 'device'|'client', epoch, iat, exp }`.
+- Tokens are HMAC-signed claims `{ sub, kind: 'device'|'client', epoch, sid?, iat, exp }`.
   The relay is stateless — no database; verifying a token is one HMAC check.
-- The **epoch** is a random id minted at each pairing. When a device re-pairs,
-  the epoch rotates and every `client` token from the old epoch stops working.
+- The **epoch** is a random id minted at each **fresh** pairing. When an
+  unpaired device re-pairs, the epoch rotates and every `client` token from
+  the old epoch stops working. An already-paired device may instead offer an
+  additional code: browsers paired with it join the **current** epoch, so up
+  to 3 remotes can coexist.
+- **`sid`** is a per-browser session id minted at pairing. The relay uses it
+  to count paired browsers per device (cap: 3) and to free the slot on
+  logout; after a relay restart the registry is rebuilt lazily from the
+  `sid` claims of reconnecting browsers.
 - The browser never sees its token — it lives in the HttpOnly cookie. The
   device token is delivered once, over TLS, at pairing time.
 - The browser only ever talks to the relay; it cannot open a socket to the TV,

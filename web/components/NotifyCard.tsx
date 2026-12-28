@@ -129,11 +129,9 @@ export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCar
                 setTitle(preset.title);
                 setMessage(preset.message);
               }}
-              className="rounded-full border border-line/80 bg-panel-2/60 px-3 py-1.5 text-[11px] text-muted transition hover:border-accent/50 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
+              className="max-w-full rounded-2xl border border-line/80 bg-panel-2/60 px-3 py-1.5 text-left text-[11px] leading-snug text-muted transition hover:border-accent/50 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
             >
-              {preset.message.length > 34
-                ? `${preset.message.slice(0, 34)}…`
-                : preset.message}
+              <span className="line-clamp-2">{preset.message}</span>
             </button>
           ))}
         </div>

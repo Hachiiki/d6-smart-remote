@@ -36,7 +36,7 @@ export function PowerSheet({ open, disabled, onClose, onWake }: PowerSheetProps)
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-md sm:items-center"
+      className="backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-md sm:items-center"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -46,7 +46,7 @@ export function PowerSheet({ open, disabled, onClose, onWake }: PowerSheetProps)
         role="dialog"
         aria-modal="true"
         aria-labelledby="power-title"
-        className="glass w-full max-w-md rounded-3xl p-5 shadow-[0_50px_140px_-40px_rgba(0,0,0,1)] sm:p-6"
+        className="glass panel-sheen sheet-in w-full max-w-md rounded-3xl p-5 shadow-[0_50px_140px_-40px_rgba(0,0,0,1)] sm:p-6"
       >
         <div className="flex items-center justify-between gap-3">
           <h2 id="power-title" className="text-lg font-semibold tracking-tight text-fg">

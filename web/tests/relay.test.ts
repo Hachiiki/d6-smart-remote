@@ -144,6 +144,43 @@ async function connectClient(cookie: string, origin?: string) {
   return { ws, reader, status };
 }
 
+interface DeviceHandle {
+  ws: WebSocket;
+  reader: Reader;
+  deviceId: string;
+  code: string;
+}
+
+/** A paired device asks the relay for an additional code (add-remote flow). */
+async function requestAdditionalCode(device: Pick<DeviceHandle, 'ws' | 'reader' | 'deviceId'>): Promise<string> {
+  device.ws.send(
+    serializeEnvelope('PAIR_REQUEST', {
+      deviceId: device.deviceId,
+      deviceName: 'D6',
+      appVersion: '1.0.0',
+      protocolVersion: 1,
+    }),
+  );
+  const pending = await device.reader.waitFor('PAIR_PENDING');
+  const code = pending.payload?.code;
+  if (typeof code !== 'string') throw new Error('Relay did not issue an additional code');
+  return code;
+}
+
+/** Waits for the next DEVICE_STATUS whose payload satisfies `match`. */
+async function waitForStatus(
+  reader: Reader,
+  match: (payload: Record<string, unknown>) => boolean,
+  timeoutMs = 3_000,
+): Promise<Record<string, unknown>> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const status = await reader.waitFor('DEVICE_STATUS', deadline - Date.now());
+    if (match(status.payload ?? {})) return status.payload as Record<string, unknown>;
+  }
+  throw new Error('No matching DEVICE_STATUS arrived in time');
+}
+
 beforeEach(async () => {
   now = Date.now();
   relay = createRelay({
@@ -555,5 +592,201 @@ describe('reconnection and pairing epochs', () => {
     expect(cookie).toContain('Secure');
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');
+  });
+});
+
+describe('multi-browser remotes (up to 3 paired)', () => {
+  it('pairs a second browser without kicking the first', async () => {
+    const device = await connectDevice();
+    const first = await pair(device.code);
+    expect(first.response.status).toBe(200);
+    const cookie1 = first.cookie!.split(';')[0];
+    const client1 = await connectClient(cookie1);
+    await device.reader.waitFor('PAIRED');
+
+    // The paired device offers an additional code (the TV's "New code").
+    const secondCode = await requestAdditionalCode(device);
+    const second = await pair(secondCode);
+    expect(second.response.status).toBe(200);
+    expect(second.body.device?.deviceName).toBe('D6');
+    await device.reader.waitFor('PAIRED');
+
+    // The first browser was NOT closed: it sees the session count rise.
+    const status = await waitForStatus(
+      client1.reader,
+      (payload) => {
+        const clients = payload.clients as { paired?: number } | undefined;
+        return clients?.paired === 2;
+      },
+    );
+    expect((status.clients as { max: number }).max).toBe(3);
+
+    // The second browser connects and both receive the same live STATE.
+    const cookie2 = second.cookie!.split(';')[0];
+    const client2 = await connectClient(cookie2);
+    const at = Date.now();
+    device.ws.send(
+      serializeEnvelope('STATE', {
+        volume: { level: 5, max: 15, percent: 33, muted: false },
+        connection: { state: 'connected', lastCommunicationAt: at },
+        activity: {
+          screenOn: true,
+          foreground: { packageName: 'com.netflix.mediaclient', label: 'Netflix' },
+          usage: { dayStart: at - 3_600_000, onMs: 60_000, restMs: 0, sessionStartedAt: at },
+        },
+        timestamp: at,
+      }),
+    );
+    const state1 = await client1.reader.waitFor('STATE');
+    const state2 = await client2.reader.waitFor('STATE');
+    expect(state1.payload?.volume).toEqual({ level: 5, max: 15, percent: 33, muted: false });
+    expect(state2.payload?.volume).toEqual({ level: 5, max: 15, percent: 33, muted: false });
+  });
+
+  it('rejects a fourth browser with TOO_MANY_CLIENTS', async () => {
+    const device = await connectDevice();
+    const cookies: string[] = [];
+    let result = await pair(device.code);
+    expect(result.response.status).toBe(200);
+    cookies.push(result.cookie!.split(';')[0]);
+    await device.reader.waitFor('PAIRED');
+
+    for (let index = 1; index <= 2; index += 1) {
+      const code = await requestAdditionalCode(device);
+      result = await pair(code);
+      expect(result.response.status).toBe(200);
+      cookies.push(result.cookie!.split(';')[0]);
+      await device.reader.waitFor('PAIRED');
+    }
+
+    const fourthCode = await requestAdditionalCode(device);
+    const fourth = await pair(fourthCode);
+    expect(fourth.response.status).toBe(409);
+    expect(fourth.body.error?.code).toBe('TOO_MANY_CLIENTS');
+  });
+
+  it('frees a slot when a browser logs out', async () => {
+    const device = await connectDevice();
+    const cookies: string[] = [];
+    let result = await pair(device.code);
+    cookies.push(result.cookie!.split(';')[0]);
+    await device.reader.waitFor('PAIRED');
+    for (let index = 0; index < 2; index += 1) {
+      const code = await requestAdditionalCode(device);
+      result = await pair(code);
+      expect(result.response.status).toBe(200);
+      cookies.push(result.cookie!.split(';')[0]);
+      await device.reader.waitFor('PAIRED');
+    }
+
+    // All three slots are taken.
+    let blockedCode = await requestAdditionalCode(device);
+    let blocked = await pair(blockedCode);
+    expect(blocked.response.status).toBe(409);
+
+    // The first browser connects, then logs out: its socket is kicked and
+    // its slot is released.
+    const client1 = await connectClient(cookies[0]);
+    const closed = new Promise<number>((resolve) => {
+      client1.ws.once('close', (code) => resolve(code));
+    });
+    const logout = await fetch(`${baseUrl}/api/logout`, {
+      method: 'POST',
+      headers: { Cookie: cookies[0] },
+    });
+    expect(logout.status).toBe(200);
+    await expect(closed).resolves.toBe(1008);
+
+    // The freed slot lets a new browser pair.
+    blockedCode = await requestAdditionalCode(device);
+    blocked = await pair(blockedCode);
+    expect(blocked.response.status).toBe(200);
+  });
+
+  it('re-registers sessions after a restart and keeps the cap at pairing time', async () => {
+    const device = await connectDevice();
+    const cookies: string[] = [];
+    let result = await pair(device.code);
+    cookies.push(result.cookie!.split(';')[0]);
+    const firstPaired = await device.reader.waitFor('PAIRED');
+    const deviceToken = firstPaired.payload?.deviceToken as string;
+    for (let index = 0; index < 2; index += 1) {
+      const code = await requestAdditionalCode(device);
+      result = await pair(code);
+      cookies.push(result.cookie!.split(';')[0]);
+      await device.reader.waitFor('PAIRED');
+    }
+
+    // Restart the relay with the same secret (tokens stay valid, the
+    // in-memory session registry is lost) and reconnect the device.
+    relay.close();
+    relay = createRelay({
+      secret: Buffer.alloc(32, 7),
+      logger: silent,
+      clock: () => now,
+    });
+    const reconnected = await openSocket(wsUrl('/ws/device'));
+    const deviceReader = new Reader(reconnected);
+    reconnected.send(
+      serializeEnvelope('HELLO', {
+        deviceId: device.deviceId,
+        deviceName: 'D6',
+        appVersion: '1.0.0',
+        protocolVersion: 1,
+        deviceToken,
+      }),
+    );
+    await deviceReader.waitFor('WELCOME');
+
+    // All three browsers reconnect; each session re-registers on connect.
+    await connectClient(cookies[0]);
+    await connectClient(cookies[1]);
+    await connectClient(cookies[2]);
+
+    // The cap still holds at pairing time: no fourth browser may join even
+    // though the relay restarted in between.
+    const fourthCode = await requestAdditionalCode({
+      ws: reconnected,
+      reader: deviceReader,
+      deviceId: device.deviceId,
+    });
+    const fourth = await pair(fourthCode);
+    expect(fourth.response.status).toBe(409);
+    expect(fourth.body.error?.code).toBe('TOO_MANY_CLIENTS');
+  });
+
+  it('device re-pair still closes every previously paired browser', async () => {
+    const device = await connectDevice();
+    const first = await pair(device.code);
+    const cookie1 = first.cookie!.split(';')[0];
+    await connectClient(cookie1);
+    await device.reader.waitFor('PAIRED');
+    const secondCode = await requestAdditionalCode(device);
+    const second = await pair(secondCode);
+    const client2 = await connectClient(second.cookie!.split(';')[0]);
+    await device.reader.waitFor('PAIRED');
+
+    // The device resets pairing: a fresh PAIR_REQUEST rotates the epoch and
+    // every old browser session is invalidated.
+    device.ws.terminate();
+    const reconnected = await openSocket(wsUrl('/ws/device'));
+    const reader = new Reader(reconnected);
+    reconnected.send(
+      serializeEnvelope('PAIR_REQUEST', {
+        deviceId: device.deviceId,
+        deviceName: 'D6',
+        appVersion: '1.0.0',
+        protocolVersion: 1,
+      }),
+    );
+    const pending = await reader.waitFor('PAIR_PENDING');
+    const rePaired = await pair(pending.payload?.code as string);
+    expect(rePaired.response.status).toBe(200);
+    await reader.waitFor('PAIRED');
+
+    const closeCode = await new Promise<number>((resolve) => {
+      client2.ws.once('close', (code) => resolve(code));
+    });
+    expect(closeCode).toBe(1008);
   });
 });

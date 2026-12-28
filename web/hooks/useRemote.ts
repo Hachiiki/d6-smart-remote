@@ -5,6 +5,7 @@ import type {
   ActionType,
   ActivityState,
   AppInfo,
+  ClientSessionsPayload,
   CommandResultPayload,
   DeviceInfo,
   GetStateData,
@@ -26,6 +27,8 @@ export interface UseRemoteResult {
   appsLoading: boolean;
   lastCommunication: number | null;
   error: string | null;
+  /** How many browsers are paired/connected to this TV (multi-remote). */
+  clients: ClientSessionsPayload | null;
   pair: (code: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   forget: () => Promise<void>;
   send: (
@@ -54,6 +57,7 @@ export function useRemote(): UseRemoteResult {
   const [appsLoading, setAppsLoading] = useState(false);
   const [lastCommunication, setLastCommunication] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [clients, setClients] = useState<ClientSessionsPayload | null>(null);
 
   const connectionRef = useRef<RemoteConnection | null>(null);
   const stoppedRef = useRef(false);
@@ -159,6 +163,7 @@ export function useRemote(): UseRemoteResult {
     setActivity(null);
     setApps([]);
     setLastCommunication(null);
+    setClients(null);
   }, []);
 
   const connect = useCallback(() => {
@@ -185,6 +190,7 @@ export function useRemote(): UseRemoteResult {
       onStatus: (payload) => {
         setDeviceOnline(payload.online);
         if (payload.deviceName) setDeviceName(payload.deviceName);
+        if (payload.clients) setClients(payload.clients);
         if (payload.online) void refreshState();
       },
       onState: (payload) => {
@@ -279,6 +285,7 @@ export function useRemote(): UseRemoteResult {
     appsLoading,
     lastCommunication,
     error,
+    clients,
     pair,
     forget,
     send,

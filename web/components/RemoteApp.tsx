@@ -1,7 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, LogOut, Signal, Tv, WifiOff } from 'lucide-react';
+import {
+  Loader2,
+  LogOut,
+  Signal,
+  Tv,
+  Users,
+  WifiOff,
+} from 'lucide-react';
 import type { ActionType, AppInfo } from '@d6/protocol';
 import { useRemote } from '@/hooks/useRemote';
 import { useNow } from '@/hooks/useNow';
@@ -16,6 +23,7 @@ import { PowerSheet } from './PowerSheet';
 import { PowerStateCard } from './PowerStateCard';
 import { RemotePanel } from './RemotePanel';
 import { StatusPill } from './StatusPill';
+import { StatusStrip } from './StatusStrip';
 import { Toasts, type Toast } from './Toasts';
 import { UpdateCard } from './UpdateCard';
 import { UsageCard } from './UsageCard';
@@ -32,6 +40,31 @@ function OfflineBanner() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** How many browsers are paired / connected to this TV right now. */
+function RemotesPill({
+  clients,
+}: {
+  clients: { paired: number; connected: number; max: number } | null;
+}) {
+  if (!clients) return null;
+  const full = clients.paired >= clients.max;
+  return (
+    <StatusPill tone={full ? 'warn' : 'accent'} icon={
+      <Users className="h-3.5 w-3.5" aria-hidden />
+    }>
+      <span className="stat-value">
+        {clients.paired}/{clients.max}
+      </span>
+      <span className="hidden sm:inline">remotes</span>
+      {clients.connected > 1 && (
+        <span className="stat-value text-[10px] text-muted">
+          · {clients.connected} live
+        </span>
+      )}
+    </StatusPill>
   );
 }
 
@@ -136,7 +169,10 @@ export function RemoteApp() {
 
   const handleForget = useCallback(async () => {
     await remote.forget();
-    pushToast('Forgot this browser. Pair again with a new code from the TV.', 'info');
+    pushToast(
+      'Forgot this browser — its remote slot is free for another one.',
+      'info',
+    );
   }, [pushToast, remote.forget]);
 
   useEffect(() => {
@@ -206,9 +242,14 @@ export function RemoteApp() {
   if (remote.session === 'loading') {
     return (
       <main className="flex min-h-screen items-center justify-center px-4">
-        <div className="flex flex-col items-center gap-3 text-muted">
-          <Loader2 className="h-7 w-7 animate-spin text-accent" />
-          <p className="text-sm">Checking pairing…</p>
+        <div className="flex flex-col items-center gap-4">
+          <div className="glow-breathe relative flex h-16 w-16 items-center justify-center rounded-3xl border border-accent/30 bg-gradient-to-br from-accent/20 to-violet/20">
+            <Tv className="h-8 w-8 text-accent" aria-hidden />
+          </div>
+          <div className="flex items-center gap-2 text-sm text-muted">
+            <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden />
+            Checking pairing…
+          </div>
         </div>
       </main>
     );
@@ -234,41 +275,52 @@ export function RemoteApp() {
 
   return (
     <div className="min-h-screen">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-6 sm:pt-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-accent/30 bg-gradient-to-br from-accent/20 to-violet/20 shadow-[0_0_28px_-10px_rgba(62,198,255,0.8)]">
-            <Tv className="h-5 w-5 text-accent" aria-hidden />
-          </div>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-fg">
-              D6 <span className="text-gradient">Smart Remote</span>
+      {/* Sticky glass header — identity, live status, remote slots. */}
+      <header className="sticky top-0 z-30 border-b border-line/50 bg-ink/70 backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.625rem)] pb-2.5 sm:px-6 sm:pt-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="glow-breathe relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-accent/30 bg-gradient-to-br from-accent/20 to-violet/20 sm:h-11 sm:w-11">
+              <Tv className="h-5 w-5 text-accent" aria-hidden />
             </div>
-            <div className="truncate text-xs text-muted">
-              {remote.device?.model ?? remote.deviceName}
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold tracking-tight text-fg">
+                D6 <span className="text-gradient">Smart Remote</span>
+              </div>
+              <div className="truncate text-xs text-muted">
+                {remote.device?.model ?? remote.deviceName}
+              </div>
             </div>
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <StatusPill tone={status.tone} pulse={remote.relay === 'open'}>
-            {status.label}
-          </StatusPill>
-          <button
-            type="button"
-            onClick={() => void handleForget()}
-            aria-label="Forget this browser"
-            title="Forget this browser"
-            className="glass flex h-9 w-9 items-center justify-center rounded-xl text-muted transition hover:text-fg"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <RemotesPill clients={remote.clients} />
+            <StatusPill tone={status.tone} pulse={remote.relay === 'open'}>
+              <span className="hidden sm:inline">{status.label}</span>
+              <span className="sm:hidden">
+                {status.label.replace('D6 ', '')}
+              </span>
+            </StatusPill>
+            <button
+              type="button"
+              onClick={() => void handleForget()}
+              aria-label="Forget this browser"
+              title="Forget this browser — frees its remote slot"
+              className="glass flex h-9 w-9 items-center justify-center rounded-xl text-muted transition hover:text-fg"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-2 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(env(safe-area-inset-bottom)+5rem)] pt-3 sm:px-6 sm:pt-4">
         {!remote.deviceOnline && <OfflineBanner />}
 
-        {/* Live status: what's playing, power state, today's usage. */}
-        <div className="mb-4 grid gap-4 lg:grid-cols-3">
+        {/* Mobile: one compact strip; sm+: the full hero cards. */}
+        <div className="mb-4 sm:hidden">
+          <StatusStrip activity={activity} deviceOnline={remote.deviceOnline} />
+        </div>
+
+        <div className="mb-4 hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-3">
           <NowOnScreenCard
             activity={activity}
             apps={remote.apps}
@@ -279,13 +331,17 @@ export function RemoteApp() {
             deviceOnline={remote.deviceOnline}
             onPowerOptions={() => setPowerOpen(true)}
           />
-          <UsageCard activity={activity} deviceOnline={remote.deviceOnline} />
+          <UsageCard
+            activity={activity}
+            deviceOnline={remote.deviceOnline}
+            className="sm:col-span-2 lg:col-span-1"
+          />
         </div>
 
-        <div className="rule-gradient mb-4" aria-hidden />
+        <div className="rule-gradient mb-4 hidden sm:block" aria-hidden />
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start">
-          <div className="lg:sticky lg:top-6">
+          <div className="lg:sticky lg:top-24">
             <RemotePanel
               disabled={!remote.deviceOnline}
               volume={remote.volume}
@@ -326,6 +382,7 @@ export function RemoteApp() {
               relay={remote.relay}
               deviceOnline={remote.deviceOnline}
               lastCommunication={remote.lastCommunication}
+              clients={remote.clients}
             />
           </div>
         </div>

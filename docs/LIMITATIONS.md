@@ -9,7 +9,7 @@ extends that to the project itself.
 | Part | Status |
 | --- | --- |
 | Wire protocol (`shared/protocol`) | Unit-tested (validation, fuzzing, closed-schema rejection) |
-| Relay (pairing, epochs, rate limits, origin checks) | 18 unit tests pass; production build passes |
+| Relay (pairing, epochs, rate limits, origin checks, multi-remote sessions) | 23 unit tests pass; production build passes |
 | Web dashboard | Typechecked; full remote UI exercised end-to-end against a live relay using `scripts/d6-demo-device.js` (volume, apps, navigation, pairing, TV notifications, live activity cards) |
 | Android app build | `assembleDebug` compiles; unit tests pass (protocol, validator, pairing code, backoff, updater parsing/version compare) |
 | **Android app on physical D6 hardware** | **Not yet verified.** Everything below marked "requires hardware verification" |

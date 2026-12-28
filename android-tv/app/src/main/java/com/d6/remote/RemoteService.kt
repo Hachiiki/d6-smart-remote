@@ -299,7 +299,9 @@ class RemoteService : Service() {
         val text = when (state) {
             is ConnectionState.Idle -> getString(R.string.status_idle)
             is ConnectionState.Connecting -> getString(R.string.status_connecting)
-            is ConnectionState.AwaitingPairing -> getString(R.string.status_waiting)
+            is ConnectionState.AwaitingPairing ->
+                if (isPaired) getString(R.string.status_adding_remote)
+                else getString(R.string.status_waiting)
             is ConnectionState.Connected ->
                 if (isPaired) getString(R.string.status_connected) else "Connected"
             is ConnectionState.Reconnecting -> getString(R.string.status_reconnecting)

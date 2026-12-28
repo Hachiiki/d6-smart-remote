@@ -27,8 +27,8 @@ interface RemotePanelProps {
 }
 
 /**
- * The physical-remote centerpiece: a circular D-pad inside a gradient halo,
- * with the volume rail and the Home/Back/Power keys below it.
+ * The physical-remote centerpiece: a circular D-pad floating inside a gradient
+ * halo with fine dial ticks, the volume rail and Home/Back/Power keys below.
  */
 export function RemotePanel({
   disabled,
@@ -46,10 +46,12 @@ export function RemotePanel({
 
   return (
     <Panel title="Remote" icon={<Power className="h-3.5 w-3.5" aria-hidden />}>
-      <div className="flex justify-center py-2">
-        {/* Gradient halo ring with the D-pad floating inside it. */}
-        <div className="dpad-ring relative h-[272px] w-[272px] rounded-full sm:h-[296px] sm:w-[296px]">
-          <div className="absolute inset-3 rounded-full bg-ink/80 shadow-[inset_0_0_40px_rgba(5,7,12,0.9)]" />
+      <div className="flex justify-center py-5">
+        {/* Gradient halo ring with dial ticks and the D-pad floating inside. */}
+        <div className="relative h-[252px] w-[252px] min-[380px]:h-[276px] min-[380px]:w-[276px] sm:h-[296px] sm:w-[296px]">
+          <div className="dpad-ticks absolute -inset-4 rounded-full" aria-hidden />
+          <div className="dpad-ring absolute inset-0 rounded-full" />
+          <div className="absolute inset-3 rounded-full bg-ink/80 shadow-[inset_0_0_40px_rgba(4,6,11,0.9)]" />
 
           <button
             type="button"
@@ -93,7 +95,7 @@ export function RemotePanel({
             aria-label="OK, select the focused item"
             disabled={disabled}
             onClick={() => onCommand('NAV_OK')}
-            className="dpad-ok absolute left-1/2 top-1/2 flex h-[86px] w-[86px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-lg font-bold tracking-wide disabled:opacity-40 disabled:pointer-events-none"
+            className="dpad-ok absolute left-1/2 top-1/2 flex h-[82px] w-[82px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-lg font-bold tracking-wide disabled:opacity-40 disabled:pointer-events-none min-[380px]:h-[86px] min-[380px]:w-[86px]"
           >
             OK
           </button>
@@ -138,7 +140,7 @@ export function RemotePanel({
             showLabel={false}
             size="sm"
             shape="circle"
-            className="!h-9 !w-9 !px-0"
+            className="!h-10 !w-10 !px-0"
             disabled={disabled}
             onClick={() => onCommand('VOLUME_DOWN')}
           />
@@ -161,7 +163,7 @@ export function RemotePanel({
             showLabel={false}
             size="sm"
             shape="circle"
-            className="!h-9 !w-9 !px-0"
+            className="!h-10 !w-10 !px-0"
             disabled={disabled}
             onClick={() => onCommand('VOLUME_UP')}
           />
@@ -175,21 +177,21 @@ export function RemotePanel({
             shape="circle"
             variant={muted ? 'accent' : 'default'}
             pressed={muted}
-            className="!h-9 !w-9 !px-0"
+            className="!h-10 !w-10 !px-0"
             disabled={disabled}
             onClick={onMute}
           />
         </div>
         <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
           <span className="uppercase tracking-[0.18em]">Volume</span>
-          <span className="tabular-nums">
+          <span className="stat-value">
             {volume ? `${volume.level} / ${volume.max}` : '—'}
           </span>
-          <span className="font-semibold tabular-nums text-accent">{percent}%</span>
+          <span className="stat-value font-semibold text-accent">{percent}%</span>
         </div>
       </div>
 
-      <p className="mt-4 text-center text-[11px] leading-relaxed text-muted">
+      <p className="mt-4 hidden text-center text-[11px] leading-relaxed text-muted sm:block">
         Keyboard: arrows · Enter · Esc · H · M · + / −
       </p>
     </Panel>

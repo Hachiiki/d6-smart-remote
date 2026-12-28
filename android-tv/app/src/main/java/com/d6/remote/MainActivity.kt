@@ -338,7 +338,12 @@ class MainActivity : AppCompatActivity() {
 
         if (state is ConnectionState.AwaitingPairing) {
             textPairingCode.text = state.code
-            textPairingHint.text = getString(R.string.pairing_hint)
+            textPairingHint.text =
+                if (service?.isPaired == true) {
+                    getString(R.string.pairing_add_remote_hint)
+                } else {
+                    getString(R.string.pairing_hint)
+                }
             textPairingExpiry.text = getString(
                 R.string.pairing_expires,
                 formatExpiry(state.expiresAt),
@@ -354,7 +359,10 @@ class MainActivity : AppCompatActivity() {
             textPairingExpiry.text = ""
         }
 
-        buttonNewCode.isEnabled = state is ConnectionState.AwaitingPairing
+        val pairedAndConnected =
+            state is ConnectionState.Connected && service?.isPaired == true
+        buttonNewCode.isEnabled =
+            state is ConnectionState.AwaitingPairing || pairedAndConnected
         buttonReset.isEnabled =
             state is ConnectionState.AwaitingPairing || state is ConnectionState.Connected
         renderLastCommunication()
@@ -414,7 +422,12 @@ class MainActivity : AppCompatActivity() {
     private fun stateLabel(state: ConnectionState): String = when (state) {
         is ConnectionState.Idle -> getString(R.string.status_idle)
         is ConnectionState.Connecting -> getString(R.string.status_connecting)
-        is ConnectionState.AwaitingPairing -> getString(R.string.status_waiting)
+        is ConnectionState.AwaitingPairing ->
+            if (service?.isPaired == true) {
+                getString(R.string.status_adding_remote)
+            } else {
+                getString(R.string.status_waiting)
+            }
         is ConnectionState.Connected ->
             if (service?.isPaired == true) {
                 getString(R.string.status_connected)
@@ -429,7 +442,12 @@ class MainActivity : AppCompatActivity() {
         is ConnectionState.Error -> state.message
         is ConnectionState.Reconnecting ->
             "Retry in ${maxOf(1, state.nextDelayMs / 1_000)} s"
-        is ConnectionState.AwaitingPairing -> getString(R.string.pairing_detail)
+        is ConnectionState.AwaitingPairing ->
+            if (service?.isPaired == true) {
+                getString(R.string.pairing_add_detail)
+            } else {
+                getString(R.string.pairing_detail)
+            }
         is ConnectionState.Idle -> getString(R.string.status_idle_detail)
         is ConnectionState.Connecting, is ConnectionState.Connected ->
             settings.relayUrl.ifBlank { getString(R.string.relay_url_missing) }

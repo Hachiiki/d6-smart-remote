@@ -1,7 +1,7 @@
 'use client';
 
 import { MonitorPlay, Radio } from 'lucide-react';
-import type { ActivityState, AppInfo } from '@d6/protocol';
+import type { AppInfo } from '@d6/protocol';
 import type { LiveActivity } from '@/lib/activity';
 import { Panel } from './Panel';
 
@@ -50,8 +50,12 @@ export function NowOnScreenCard({
       }
     >
       {foreground && label ? (
-        <div className="flex items-center gap-3.5">
-          <span className="glass flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl">
+        <div className="flex h-full items-center gap-3.5">
+          <span
+            className={`glass relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${
+              foreground ? 'border-accent/30 shadow-[0_0_26px_-10px_rgba(69,200,255,0.8)]' : ''
+            }`}
+          >
             {app?.icon ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={app.icon} alt="" className="h-11 w-11 rounded-xl object-contain" />
@@ -69,7 +73,7 @@ export function NowOnScreenCard({
           </div>
         </div>
       ) : (
-        <div className="flex items-center gap-3.5 text-muted">
+        <div className="flex h-full items-center gap-3.5 text-muted">
           <span className="glass float-slow flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl">
             <MonitorPlay className="h-7 w-7" aria-hidden />
           </span>

@@ -19,6 +19,10 @@
  *
  * Point it at a hosted relay with:
  *   RELAY_URL=wss://your-relay.example.com/ws/device node scripts/d6-demo-device.js
+ *
+ * Once paired, type "c" + Enter to request an additional 6-digit code —
+ * the same flow as pressing "New code" on a paired TV — so you can pair a
+ * second (and third) browser and try the multi-remote support.
  */
 const fs = require('node:fs');
 const { WebSocket } = require('ws');
@@ -208,11 +212,13 @@ ws.on('message', (data) => {
   const message = JSON.parse(data.toString());
   if (message.type === 'PAIR_PENDING') {
     fs.writeFileSync('/tmp/d6-code.txt', message.payload.code);
-    console.log('PAIRING_CODE', message.payload.code);
+    // While paired, PAIR_PENDING means "additional code for another browser".
+    console.log(paired ? 'ADD_REMOTE_CODE' : 'PAIRING_CODE', message.payload.code);
   } else if (message.type === 'PAIRED') {
     token = message.payload.deviceToken;
     fs.writeFileSync('/tmp/d6-device-token.txt', token);
-    console.log('PAIRED');
+    console.log(paired ? 'ADDITIONAL_BROWSER_PAIRED' : 'PAIRED');
+    paired = true;
   } else if (message.type === 'WELCOME') {
     paired = true;
     console.log('WELCOME');
@@ -226,6 +232,32 @@ ws.on('message', (data) => {
 });
 ws.on('close', (code, reason) => console.log('DEVICE_CLOSE', code, reason.toString()));
 ws.on('error', (error) => console.log('DEVICE_ERROR', error.message));
+
+// Type "code" (or just "c") + Enter to offer an additional pairing code —
+// the multi-remote flow a paired D6 uses when you press "New code" on the
+// TV. Works from a TTY and from a pipe (tail -f cmds | node …).
+if (process.stdin.isTTY || (process.stdin.readable && !process.stdin.readableEnded)) {
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => {
+    const line = chunk.trim().toLowerCase();
+    if (line === 'c' || line === 'code') {
+      if (ws.readyState !== WebSocket.OPEN) {
+        console.log('NOT_CONNECTED');
+        return;
+      }
+      send('PAIR_REQUEST', {
+        deviceId,
+        deviceName: 'D6',
+        appVersion: '1.1.0',
+        protocolVersion: 1,
+      });
+      console.log('REQUESTED_PAIRING_CODE');
+    }
+  });
+  if (process.stdin.isTTY) {
+    console.log('TIP type "c" + Enter to issue an additional pairing code (add-remote flow)');
+  }
+}
 
 setInterval(() => send('HEARTBEAT', { ts: Date.now() }), 20000);
 

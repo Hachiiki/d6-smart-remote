@@ -17,21 +17,32 @@
   **200 per minute globally**. Ten wrong codes in a minute and the IP is
   paused; the keyspace plus the time window plus the rate limit makes
   blind guessing impractical.
-- A successful pair mints a fresh **epoch**. Every browser paired under an old
-  epoch is logged out immediately, so re-pairing is a one-step "log everyone
-  else out".
+- **Up to 3 browsers may be paired to one device at the same time.** An
+  already-paired device can offer an *additional* code (the TV's
+  “New code” button); pairing with it joins the newcomer to the device's
+  current epoch, so the browsers already paired keep working. A 4th
+  pairing is refused with `TOO_MANY_CLIENTS`.
+- A **fresh** pair (unpaired device — first setup, token loss, or
+  “Reset pairing” on the TV) mints a fresh **epoch**. Every browser paired
+  under an old epoch is logged out immediately, so resetting pairing on
+  the TV is a one-step “log everyone out”.
 
 ## Tokens
 
-- Tokens are HMAC-signed claims: `{ sub, kind, exp, iat, epoch }`. The relay
-  keeps **no database** — verifying is a single keyed hash. No token revocation
-  list exists, by design; the epoch mechanism is the revocation mechanism.
+- Tokens are HMAC-signed claims: `{ sub, kind, exp, iat, epoch, sid? }`. The
+  relay keeps **no database** — verifying is a single keyed hash. No token
+  revocation list exists, by design; the epoch mechanism is the revocation
+  mechanism.
+- Each paired browser gets a unique `sid` (session id) claim. The relay
+  tracks at most 3 live sessions per device (an in-memory registry,
+  rebuilt from connecting tokens after a restart) to enforce the cap.
 - Device token: 365-day TTL, kept in the **Android Keystore**. The browser
   token: 90-day TTL, inside an **HttpOnly, Secure, SameSite=Strict** cookie
   named `d6_client` — not readable to JavaScript, not attached to cross-site
   requests, and therefore not replayable by another site.
-- The cookie is the browser's only credential. Logout deletes it; rotation is
-  re-pairing.
+- The cookie is the browser's only credential. Logout deletes it **and frees
+  the device's session slot** (its other tabs are disconnected too); rotation
+  is re-pairing.
 
 ## Transport and origin
 
@@ -47,6 +58,7 @@
 | Limit | Value |
 | --- | --- |
 | Pairing attempts | 10 / min / IP, 200 / min global |
+| Paired browsers per device | 3 (`TOO_MANY_CLIENTS` beyond that) |
 | Per-connection messages | sliding window per socket (relay config) |
 | Frame size | 2 MB (`maxPayload` on the WS server) |
 | Command round-trip | 8 s hard timeout, so a stuck device cannot pin browser UI |

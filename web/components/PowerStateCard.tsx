@@ -34,7 +34,7 @@ export function PowerStateCard({
         <span
           className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${
             screenOn === true
-              ? 'bg-gradient-to-br from-[#6fd8ff]/25 to-[#7c6cf6]/25 shadow-[0_0_34px_-8px_rgba(62,198,255,0.8)]'
+              ? 'glow-breathe bg-gradient-to-br from-[#6fd8ff]/25 to-[#7c6cf6]/25'
               : 'glass'
           }`}
         >

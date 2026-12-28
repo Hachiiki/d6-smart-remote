@@ -96,12 +96,15 @@ class RelayClient(
 
     fun requestPairingCode() {
         handler.post {
-            if (paired) return@post
             val webSocket = socket
             if (webSocket == null) {
-                connect()
+                // Only the unpaired flow should bootstrap its own connection;
+                // while paired the socket is managed by the service.
+                if (!paired) connect()
                 return@post
             }
+            // Works both before pairing (initial code) and while paired
+            // (additional code so another browser can join — up to 3).
             val payload = PairRequestPayload(
                 deviceId = settings.deviceId,
                 deviceName = settings.deviceName,
@@ -227,7 +230,10 @@ class RelayClient(
         when (envelope.type) {
             "PAIR_PENDING" -> {
                 val pending = parse(envelope.payload, PairPendingPayload::class.java) ?: return
-                paired = false
+                // An already-paired device receiving this is offering an
+                // *additional* code so another browser can join: keep `paired`
+                // as-is (the token stays valid) so the expiry runnable returns
+                // to Connected instead of auto-refreshing codes forever.
                 listener.onStateChanged(
                     ConnectionState.AwaitingPairing(pending.code, pending.expiresAt),
                 )
@@ -343,7 +349,15 @@ class RelayClient(
         val delay = (expiresAt - System.currentTimeMillis() + 500).coerceAtLeast(0)
         val runnable = Runnable {
             pairingExpiryRunnable = null
-            if (!paired) requestPairingCode()
+            if (!paired) {
+                // Still waiting for the first pairing: keep a fresh code on
+                // the screen.
+                requestPairingCode()
+            } else {
+                // The add-remote offer lapsed; the D6 stays paired and in
+                // control, so return to the connected state.
+                listener.onStateChanged(ConnectionState.Connected)
+            }
         }
         pairingExpiryRunnable = runnable
         handler.postDelayed(runnable, delay)
