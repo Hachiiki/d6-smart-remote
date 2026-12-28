@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App label shown in launcher and system UI -->
+    <string name="app_name">D6 Smart Remote</string>
+
+    <!-- Entry shown in Settings > Accessibility -->
+    <string name="accessibility_label">D6 Message Banners</string>
+    <string name="accessibility_description">Shows messages sent from the web remote as banner overlays on top of the current app, without interrupting it. The service does not read screen content and does not collect any input.</string>
+</resources>
