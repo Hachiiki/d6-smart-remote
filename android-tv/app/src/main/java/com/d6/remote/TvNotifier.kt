@@ -16,12 +16,18 @@ import androidx.core.content.ContextCompat
 /**
  * Delivers a message from the paired browser to the TV screen.
  *
- * Delivery is overlay-first: when the screen is on and "Display over other
- * apps" is allowed, TvBanner draws the message over whatever is playing.
- * That is the only path guaranteed to be visible, because many D6-class
- * sticks run firmware whose SystemUI never renders heads-up notifications.
- * The system notification is kept as a fallback (it works on certified
- * Android TV) and every result message says honestly what happened.
+ * Delivery priority (see [OverlayDelivery]):
+ * 1. Our own banner over the current app (TYPE_APPLICATION_OVERLAY), when
+ *    "Display over other apps" is allowed.
+ * 2. An accessibility overlay banner (TYPE_ACCESSIBILITY_OVERLAY) drawn by
+ *    the enabled D6 Remote Control accessibility service — the only overlay
+ *    path on firmware like the D6 Android 12 build, whose settings lack the
+ *    "Display over other apps" screen entirely.
+ * 3. A system heads-up notification fallback (works on certified Android
+ *    TV; some uncertified sticks never render it).
+ *
+ * Every result message says honestly which path was taken; an overlay path
+ * that succeeds suppresses the notification fallback.
  */
 class TvNotifier(private val context: Context) {
     companion object {
@@ -36,29 +42,41 @@ class TvNotifier(private val context: Context) {
     private val powerManager =
         context.getSystemService(Context.POWER_SERVICE) as PowerManager
 
+    /** The regular application-overlay path (needs the user's overlay grant). */
+    private val appOverlayPath = object : OverlayCandidate {
+        override val isAvailable: Boolean
+            get() = banner.canDraw()
+
+        override fun tryShow(title: String, message: String): Boolean =
+            banner.tryShow(title, message)
+    }
+
+    /** The accessibility-overlay path (needs the enabled accessibility service). */
+    private val accessibilityOverlayPath = object : OverlayCandidate {
+        override val isAvailable: Boolean
+            get() = RemoteAccessibilityService.instance != null
+
+        override fun tryShow(title: String, message: String): Boolean =
+            RemoteAccessibilityService.tryShowOverlayBanner(title, message)
+    }
+
     /** Posts the message or fails honestly with a protocol result code. */
     fun show(title: String, message: String): CommandResultPayload {
-        val screenOn = powerManager.isInteractive
-
-        // Preferred path: our own banner over the current app.
-        if (screenOn && banner.tryShow(title, message)) {
-            return CommandResultPayload(success = true, message = "Message shown on the TV")
-        }
-
-        // Fallback path: a system heads-up notification. On certified
-        // Android TV this pops up; on uncertified sticks it may render
-        // nowhere, so the result message tells the user which case applies.
-        postNotification(title, message)
-        val outcome = when {
-            !screenOn ->
-                "The TV screen is off; the message was posted as a notification"
-            banner.canDraw() ->
-                "The on-screen banner could not open; posted as a system notification instead"
-            else ->
-                "Sent as a system notification — on the TV, open D6 Remote and allow " +
-                    "'Display over other apps' so messages pop up on screen"
-        }
-        return CommandResultPayload(success = true, message = outcome)
+        // Never log message CONTENT — only lengths and the delivery decision.
+        OverlayLog.i(
+            "Message received (title ${title.length} chars, " +
+                "message ${message.length} chars)",
+        )
+        val outcome = OverlayDelivery.deliver(
+            title = title,
+            message = message,
+            screenOn = powerManager.isInteractive,
+            appOverlay = appOverlayPath,
+            accessibilityOverlay = accessibilityOverlayPath,
+            postNotification = { postNotification(title, message) },
+            log = { text -> OverlayLog.i(text) },
+        )
+        return CommandResultPayload(success = true, message = outcome.message)
     }
 
     /**

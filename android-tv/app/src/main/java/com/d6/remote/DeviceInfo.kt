@@ -39,6 +39,10 @@ object DeviceInfo {
             connectionState = connectionState,
             lastCommunicationAt = lastCommunicationAt,
             canDrawOverlays = Settings.canDrawOverlays(context),
+            // True only when the accessibility service is connected AND the
+            // firmware actually allowed the TYPE_ACCESSIBILITY_OVERLAY probe
+            // window — not merely because the service is listed as enabled.
+            accessibilityOverlayAvailable = RemoteAccessibilityService.isOverlayAvailable,
         )
     }
 }

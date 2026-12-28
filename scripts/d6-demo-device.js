@@ -100,6 +100,10 @@ function stateData() {
       deviceId,
       connectionState: 'connected',
       lastCommunicationAt: now,
+      // Typical D6: no "Display over other apps" screen exists, so the
+      // banner works through the accessibility service instead.
+      canDrawOverlays: false,
+      accessibilityOverlayAvailable: true,
     },
     connection: { state: 'connected', lastCommunicationAt: now },
     activity: activity(),
