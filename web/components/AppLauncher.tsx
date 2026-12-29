@@ -110,12 +110,12 @@ export function AppLauncher({
                 disabled={disabled}
                 className={`glass glass-hover group relative flex flex-col items-center gap-2 rounded-2xl p-2.5 text-center active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 ${
                   running
-                    ? 'border-accent/50 shadow-[0_0_22px_-8px_rgba(69,200,255,0.7)]'
+                    ? 'border-accent/50'
                     : ''
                 }`}
               >
                 {running && (
-                  <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-1 rounded-full border border-accent/50 bg-ink px-2 py-0.5 text-sm font-semibold tracking-wide text-accent shadow-[0_0_14px_-4px_rgba(69,200,255,0.9)]">
+                  <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-1 rounded-full border border-accent/50 bg-ink px-2 py-0.5 text-sm font-semibold tracking-wide text-accent">
                     <Play className="h-2.5 w-2.5" aria-hidden />
                     On
                   </span>

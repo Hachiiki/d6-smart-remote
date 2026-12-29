@@ -79,7 +79,7 @@ export function DeviceInfoCard({
                 key={index}
                 className={`h-1.5 flex-1 rounded-full ${
                   active
-                    ? 'bg-accent shadow-[0_0_10px_rgba(69,200,255,0.7)]'
+                    ? 'bg-accent'
                     : paired
                       ? 'bg-accent/40'
                       : 'bg-line'

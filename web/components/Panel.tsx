@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
  */
 export function Panel({
   title,
-  icon,
   action,
   children,
   className = '',
@@ -21,15 +20,11 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={`glass panel-sheen flex flex-col rounded-3xl p-4 sm:p-5 ${className}`}>
+    <section className={`glass panel-sheen flex flex-col rounded-2xl p-4 sm:p-5 ${className}`}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          {icon ? (
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent-soft/60 text-accent">
-              {icon}
-            </span>
-          ) : null}
-          <h2 className="break-words text-sm font-semibold text-muted">
+          
+          <h2 className="break-words text-lg font-semibold text-fg">
             {title}
           </h2>
         </div>

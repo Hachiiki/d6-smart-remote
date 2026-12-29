@@ -26,10 +26,10 @@ export function Toasts({
           toast.tone === 'good' ? CheckCircle2 : toast.tone === 'bad' ? AlertTriangle : Info;
         const tone =
           toast.tone === 'good'
-            ? 'border-good/40 text-good shadow-[0_0_30px_-10px_rgba(52,211,153,0.6)]'
+            ? 'border-good/40 text-good'
             : toast.tone === 'bad'
-              ? 'border-bad/40 text-bad shadow-[0_0_30px_-10px_rgba(255,114,114,0.6)]'
-              : 'border-accent/40 text-accent shadow-[0_0_30px_-10px_rgba(69,200,255,0.6)]';
+              ? 'border-bad/40 text-bad'
+              : 'border-accent/40 text-accent';
         return (
           <div
             key={toast.id}

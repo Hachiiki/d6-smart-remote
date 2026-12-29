@@ -24,7 +24,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   default:
     'border-line bg-panel-2/80 text-fg backdrop-blur hover:border-accent/50 hover:bg-[#16202e]',
   accent:
-    'border-transparent text-[#041018] bg-gradient-to-br from-[#6fd8ff] via-[#3ea8ff] to-[#7c6cf6] hover:brightness-110 hover:shadow-[0_0_26px_-6px_rgba(62,198,255,0.7)]',
+    'border-transparent text-panel bg-accent hover:brightness-110',
   ghost:
     'border-transparent bg-transparent text-muted hover:bg-panel-2/80 hover:text-fg',
   danger: 'border-bad/40 bg-bad/10 text-bad hover:bg-bad/20',
@@ -66,7 +66,7 @@ export function RemoteButton({
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         'disabled:pointer-events-none disabled:opacity-40',
         'active:scale-[0.97] data-[pressed=true]:scale-[0.96]',
-        'data-[pressed=true]:border-accent data-[pressed=true]:shadow-[0_0_0_4px_rgba(62,198,255,0.14)]',
+        'data-[pressed=true]:border-accent data-[pressed=true]:',
         shape === 'circle' ? 'rounded-full' : 'rounded-2xl',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],

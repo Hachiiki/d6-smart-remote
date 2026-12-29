@@ -30,7 +30,7 @@ import { UpdateCard } from './UpdateCard';
 
 function OfflineBanner() {
   return (
-    <div className="glass mb-4 flex items-start gap-3 rounded-2xl border-warn/30 p-4 shadow-[0_0_40px_-16px_rgba(251,191,36,0.4)]">
+    <div className="glass mb-4 flex items-start gap-3 rounded-2xl border-warn/30 p-4">
       <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="text-sm leading-relaxed">
         <div className="font-medium text-warn">The D6 is offline</div>
@@ -245,7 +245,7 @@ export function RemoteApp() {
     return (
       <main className="flex min-h-screen items-center justify-center px-4">
         <div className="flex flex-col items-center gap-4">
-          <div className="glow-breathe relative flex h-16 w-16 items-center justify-center rounded-3xl border border-accent/30 bg-gradient-to-br from-accent/20 to-violet/20">
+          <div className="glow-breathe relative flex h-16 w-16 items-center justify-center rounded-3xl border border-accent/30 bg-accent-soft">
             <Tv className="h-8 w-8 text-accent" aria-hidden />
           </div>
           <div className="flex items-center gap-2 text-sm text-muted">
@@ -304,7 +304,7 @@ export function RemoteApp() {
       </header>
 
       <main className="page">
-        <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
+        <h1 className={tab === 'remote' ? 'sr-only' : undefined}>{tabs.find((item) => item.id === tab)?.label}</h1>
 
         {tab === 'remote' && (
           <div className="home">

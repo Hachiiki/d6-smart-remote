@@ -53,7 +53,7 @@ export function NowOnScreenCard({
         <div className="flex h-full items-center gap-3.5">
           <span
             className={`glass relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${
-              foreground ? 'border-accent/30 shadow-[0_0_26px_-10px_rgba(69,200,255,0.8)]' : ''
+              foreground ? 'border-accent/30' : ''
             }`}
           >
             {app?.icon ? (

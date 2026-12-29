@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from 'next';
+import { Figtree } from 'next/font/google';
 import './globals.css';
+
+const face = Figtree({ subsets: ['latin'], variable: '--font-face' });
 
 export const metadata: Metadata = {
   title: 'D6 Smart Remote',
@@ -13,13 +16,16 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: 'D6 Smart Remote',
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#ffffff',
-  colorScheme: 'light',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#eef0f2' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f1012' },
+  ],
+  colorScheme: 'light dark',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -29,7 +35,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={face.variable}>
       <body>{children}</body>
     </html>
   );

@@ -56,7 +56,7 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
     <main className="relative flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-3">
-          <div className="glow-breathe flex h-11 w-11 items-center justify-center rounded-2xl border border-accent/30 bg-gradient-to-br from-accent/20 to-violet/20">
+          <div className="glow-breathe flex h-11 w-11 items-center justify-center rounded-2xl border border-accent/30 bg-accent-soft">
             <Tv className="h-5 w-5 text-accent" aria-hidden />
           </div>
           <div>
@@ -67,7 +67,7 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
           </div>
         </div>
 
-        <section className="glass panel-sheen rise-in relative overflow-hidden rounded-3xl p-6 shadow-[0_40px_120px_-50px_rgba(69,200,255,0.35)] sm:p-8">
+        <section className="glass panel-sheen rise-in relative overflow-hidden rounded-3xl p-6 sm:p-8">
           <div
             className="pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
             aria-hidden
@@ -110,7 +110,7 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
               maxLength={6}
               autoFocus
               placeholder="000000"
-              className="stat-value w-full rounded-2xl border border-line bg-ink/70 px-4 py-4 text-center font-mono text-3xl font-semibold text-accent shadow-[0_0_40px_-18px_rgba(69,200,255,0.8)] placeholder:text-muted/40 backdrop-blur transition focus:border-accent/70 focus:shadow-[0_0_50px_-14px_rgba(69,200,255,0.9)] focus:outline-none"
+              className="stat-value w-full rounded-2xl border border-line bg-ink/70 px-4 py-4 text-center font-mono text-3xl font-semibold text-accent placeholder:text-muted/40 backdrop-blur transition focus:border-accent/70 focus:outline-none"
             />
 
             {error && (
@@ -125,7 +125,7 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
             <button
               type="submit"
               disabled={code.length !== 6 || submitting}
-              className="mt-4 inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-[#6fd8ff] via-[#3ea8ff] to-[#7c6cf6] px-6 text-base font-semibold text-[#041018] transition hover:brightness-110 hover:shadow-[0_0_40px_-10px_rgba(69,200,255,0.8)] active:scale-[0.99] disabled:pointer-events-none disabled:opacity-40"
+              className="mt-4 inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-6 text-base font-semibold text-panel transition hover:brightness-110 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-40"
             >
               {submitting && <Loader2 className="h-5 w-5 animate-spin" />}
               {submitting ? 'Pairing…' : 'Pair this browser'}

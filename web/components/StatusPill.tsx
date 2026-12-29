@@ -11,11 +11,11 @@ const DOT: Record<Tone, string> = {
 };
 
 const RING: Record<Tone, string> = {
-  good: 'border-good/40 shadow-[0_0_18px_-6px_rgba(52,211,153,0.8)]',
-  warn: 'border-warn/40 shadow-[0_0_18px_-6px_rgba(251,191,36,0.8)]',
-  bad: 'border-bad/40 shadow-[0_0_18px_-6px_rgba(255,114,114,0.8)]',
+  good: 'border-good/40',
+  warn: 'border-warn/40',
+  bad: 'border-bad/40',
   muted: 'border-line',
-  accent: 'border-accent/40 shadow-[0_0_18px_-6px_rgba(69,200,255,0.8)]',
+  accent: 'border-accent/40',
 };
 
 export function StatusPill({
