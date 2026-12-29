@@ -20,16 +20,13 @@ import { errorMessage, errorFromUnknown } from '@/lib/errors';
 import { AppLauncher } from './AppLauncher';
 import { DeviceInfoCard } from './DeviceInfoCard';
 import { NotifyCard } from './NotifyCard';
-import { NowOnScreenCard } from './NowOnScreenCard';
 import { PairingScreen } from './PairingScreen';
 import { PowerSheet } from './PowerSheet';
-import { PowerStateCard } from './PowerStateCard';
 import { RemotePanel } from './RemotePanel';
 import { StatusPill } from './StatusPill';
-import { StatusStrip } from './StatusStrip';
+import { TvScreen } from './TvScreen';
 import { Toasts, type Toast } from './Toasts';
 import { UpdateCard } from './UpdateCard';
-import { UsageCard } from './UsageCard';
 
 function OfflineBanner() {
   return (
@@ -166,6 +163,7 @@ export function RemoteApp() {
   );
 
   const [tab, setTab] = useState('remote');
+
   const handleWake = useCallback(() => {
     setPowerOpen(false);
     void run('WAKE', undefined, 'Wake signal sent to the D6');
@@ -268,8 +266,6 @@ export function RemoteApp() {
     );
   }
 
-  const show = (name: string) => (tab === name ? '' : 'max-lg:hidden');
-
   const status =
     remote.relay === 'open'
       ? remote.deviceOnline
@@ -279,75 +275,40 @@ export function RemoteApp() {
         ? { label: 'Connecting…', tone: 'warn' as const }
         : { label: 'Reconnecting…', tone: 'warn' as const };
 
+  const tabs = [
+    { id: 'remote', label: 'Remote', Icon: Gamepad2 },
+    { id: 'message', label: 'Message', Icon: MessageSquare },
+    { id: 'apps', label: 'Apps', Icon: LayoutGrid },
+    { id: 'tv', label: 'TV info', Icon: Tv },
+  ];
+
   return (
-    <div className="min-h-screen">
-      {/* Sticky glass header — identity, live status, remote slots. */}
-      <header className="sticky top-0 z-30 border-b border-line/50 bg-ink/70 backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.625rem)] pb-2.5 sm:px-6 sm:pt-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="glow-breathe relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-accent/30 bg-gradient-to-br from-accent/20 to-violet/20 sm:h-11 sm:w-11">
-              <Tv className="h-5 w-5 text-accent" aria-hidden />
-            </div>
-            <div className="min-w-0">
-              <div className="break-words text-sm font-semibold tracking-tight text-fg">
-                D6 <span className="text-gradient">Smart Remote</span>
-              </div>
-              <div className="break-words text-xs text-muted">
-                {remote.device?.model ?? remote.deviceName}
-              </div>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <RemotesPill clients={remote.clients} />
-            <StatusPill tone={status.tone} pulse={remote.relay === 'open'}>
-              <span className="hidden sm:inline">{status.label}</span>
-              <span className="sm:hidden">
-                {status.label.replace('D6 ', '')}
-              </span>
-            </StatusPill>
-            <button
-              type="button"
-              onClick={() => void handleForget()}
-              aria-label="Forget this browser"
-              title="Forget this browser — frees its remote slot"
-              className="glass flex h-9 w-9 items-center justify-center rounded-xl text-muted transition hover:text-fg"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
+    <div className="shell">
+      <header className="top">
+        <div className="brand">
+          <strong>D6 Remote</strong>
+          <StatusPill tone={status.tone} pulse={remote.relay === 'open'}>{status.label}</StatusPill>
         </div>
+        <nav aria-label="Sections">
+          {tabs.map(({ id, label, Icon }) => (
+            <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+              <Icon className="h-6 w-6" aria-hidden />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <button type="button" className="forget" onClick={() => void handleForget()}>
+          <LogOut className="h-5 w-5" aria-hidden />
+          <span>Forget browser</span>
+        </button>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-3 sm:px-6 sm:pt-4">
-        {!remote.deviceOnline && <OfflineBanner />}
+      <main className="page">
+        <h1>{tabs.find((item) => item.id === tab)?.label}</h1>
 
-        {/* Mobile: one compact strip; sm+: the full hero cards. */}
-        <div className="mb-4 sm:hidden">
-          <StatusStrip activity={activity} deviceOnline={remote.deviceOnline} />
-        </div>
-
-        <div className="mb-4 hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-3">
-          <NowOnScreenCard
-            activity={activity}
-            apps={remote.apps}
-            deviceOnline={remote.deviceOnline}
-          />
-          <PowerStateCard
-            activity={activity}
-            deviceOnline={remote.deviceOnline}
-            onPowerOptions={() => setPowerOpen(true)}
-          />
-          <UsageCard
-            activity={activity}
-            deviceOnline={remote.deviceOnline}
-            className="sm:col-span-2 lg:col-span-1"
-          />
-        </div>
-
-        <div className="rule-gradient mb-4 hidden sm:block" aria-hidden />
-
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start">
-          <div className={`mx-auto w-full max-w-md lg:sticky lg:top-24 ${show('remote')}`}>
+        {tab === 'remote' && (
+          <div className="home">
+            <TvScreen activity={activity} online={remote.deviceOnline} onPower={() => setPowerOpen(true)} />
             <RemotePanel
               disabled={!remote.deviceOnline}
               volume={remote.volume}
@@ -356,15 +317,10 @@ export function RemoteApp() {
               onVolumeChange={handleVolumeChange}
               onPower={() => setPowerOpen(true)}
             />
-            <p className="mt-3 hidden items-center justify-center gap-1.5 text-sm text-muted lg:flex">
-              <Signal className="h-3 w-3" aria-hidden />
-              Every command is relayed end-to-end over an authenticated WebSocket.
-            </p>
           </div>
-
-          <div className="min-w-0 space-y-4">
-            <div className={show('message')}>
-            <NotifyCard
+        )}
+        <div hidden={tab !== 'message'}>
+          <NotifyCard
               disabled={!remote.deviceOnline}
               sending={notifySending}
               onSend={handleSendNotification}
@@ -374,9 +330,9 @@ export function RemoteApp() {
                 null
               }
             />
-            </div>
-            <div className={show('apps')}>
-            <AppLauncher
+        </div>
+        {tab === 'apps' && (
+          <AppLauncher
               apps={remote.apps}
               loading={remote.appsLoading}
               disabled={!remote.deviceOnline}
@@ -385,14 +341,9 @@ export function RemoteApp() {
               onLaunch={(app) => void handleLaunch(app)}
               onRefresh={() => void remote.refreshApps()}
             />
-            </div>
-            <div className={show('tv')}>
-            <UpdateCard
-              appVersion={remote.device?.appVersion ?? null}
-              deviceOnline={remote.deviceOnline}
-            />
-            </div>
-            <div className={show('tv')}>
+        )}
+        {tab === 'tv' && (
+          <div className="duo">
             <DeviceInfoCard
               device={remote.device}
               deviceName={remote.deviceName}
@@ -401,32 +352,13 @@ export function RemoteApp() {
               lastCommunication={remote.lastCommunication}
               clients={remote.clients}
             />
-            </div>
+            <UpdateCard
+              appVersion={remote.device?.appVersion ?? null}
+              deviceOnline={remote.deviceOnline}
+            />
           </div>
-        </div>
+        )}
       </main>
-
-      <nav className="tabbar lg:hidden" aria-label="Sections">
-        {[
-          { id: 'remote', label: 'Remote', Icon: Gamepad2 },
-          { id: 'message', label: 'Message', Icon: MessageSquare },
-          { id: 'apps', label: 'Apps', Icon: LayoutGrid },
-          { id: 'tv', label: 'TV info', Icon: Tv },
-        ].map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-current={tab === id ? 'page' : undefined}
-            onClick={() => {
-              setTab(id);
-              window.scrollTo({ top: 0 });
-            }}
-          >
-            <Icon className="h-6 w-6" aria-hidden />
-            {label}
-          </button>
-        ))}
-      </nav>
 
       <PowerSheet
         open={powerOpen}

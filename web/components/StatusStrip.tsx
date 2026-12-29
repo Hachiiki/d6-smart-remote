@@ -17,7 +17,8 @@ function Cell({
   divided?: boolean;
 }) {
   return (
-    <div className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-3 [&>*:nth-child(n+3)]:col-start-2">
+    <div className="relative flex min-w-0 flex-col justify-center gap-1 px-3 py-3 first:pl-3.5 last:pr-3.5">
+      {divided && <span className="strip-divider absolute inset-y-2.5 left-0" aria-hidden />}
       {children}
     </div>
   );
@@ -37,7 +38,7 @@ export function StatusStrip({ activity, deviceOnline }: StatusStripProps) {
   const onShare = total > 0 ? Math.round(Math.min(100, (activity.onMs / total) * 100)) : null;
 
   return (
-    <div className="glass flex flex-col divide-y divide-line rounded-xl sm:hidden">
+    <div className="glass panel-sheen grid grid-cols-3 items-stretch rounded-2xl sm:hidden">
       <Cell>
         <div className="flex items-center gap-1.5 text-sm font-semibold text-muted">
           {screenOn === true ? (
