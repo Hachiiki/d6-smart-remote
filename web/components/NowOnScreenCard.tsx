@@ -37,7 +37,7 @@ export function NowOnScreenCard({
       icon={<MonitorPlay className="h-3.5 w-3.5" aria-hidden />}
       action={
         <span
-          className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
+          className={`inline-flex items-center gap-1.5 text-sm font-medium ${
             foreground ? 'text-good' : 'text-muted'
           }`}
         >
@@ -64,10 +64,10 @@ export function NowOnScreenCard({
             )}
           </span>
           <div className="min-w-0">
-            <div className="truncate text-xl font-semibold tracking-tight text-fg">
+            <div className="break-words text-xl font-semibold tracking-tight text-fg">
               {label}
             </div>
-            <div className="truncate font-mono text-[11px] text-muted">
+            <div className="break-words font-mono text-sm text-muted">
               {foreground.packageName}
             </div>
           </div>

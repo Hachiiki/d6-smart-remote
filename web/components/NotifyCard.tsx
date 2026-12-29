@@ -50,14 +50,14 @@ export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCar
       icon={<BellRing className="h-3.5 w-3.5" aria-hidden />}
       action={
         bannerReady === null ? (
-          <span className="text-[11px] text-muted">on-screen banner</span>
+          <span className="text-sm text-muted">on-screen banner</span>
         ) : bannerReady ? (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-good">
+          <span className="inline-flex items-center gap-1 text-sm font-medium text-good">
             <CircleCheck className="h-3 w-3" aria-hidden />
             banner ready
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warn">
+          <span className="inline-flex items-center gap-1 text-sm font-medium text-warn">
             <TriangleAlert className="h-3 w-3" aria-hidden />
             needs setup
           </span>
@@ -97,7 +97,7 @@ export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCar
           className="w-full resize-none rounded-xl border border-line/80 bg-ink/60 px-3.5 py-2.5 text-sm leading-relaxed text-fg placeholder:text-muted/70 backdrop-blur transition focus:border-accent/60 focus:outline-none disabled:opacity-40"
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] tabular-nums text-muted">
+          <span className="text-sm tabular-nums text-muted">
             {message.trim().length}/{MAX_MESSAGE}
           </span>
           <RemoteButton
@@ -119,7 +119,7 @@ export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCar
       </form>
 
       <div className="mt-3 border-t border-line/60 pt-3">
-        <div className="mb-2 text-[10px] uppercase tracking-[0.18em] text-muted">
+        <div className="mb-2 text-sm text-muted">
           Quick messages
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -132,16 +132,16 @@ export function NotifyCard({ disabled, sending, onSend, bannerReady }: NotifyCar
                 setTitle(preset.title);
                 setMessage(preset.message);
               }}
-              className="max-w-full rounded-2xl border border-line/80 bg-panel-2/60 px-3 py-1.5 text-left text-[11px] leading-snug text-muted transition hover:border-accent/50 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
+              className="max-w-full rounded-2xl border border-line/80 bg-panel-2/60 px-3 py-1.5 text-left text-sm leading-snug text-muted transition hover:border-accent/50 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
             >
-              <span className="line-clamp-2">{preset.message}</span>
+              <span className="break-words">{preset.message}</span>
             </button>
           ))}
         </div>
       </div>
 
       {bannerReady === false && (
-        <p className="mt-3 rounded-xl border border-warn/25 bg-warn/5 px-3 py-2.5 text-[11px] leading-relaxed text-warn/90">
+        <p className="mt-3 rounded-xl border border-warn/25 bg-warn/5 px-3 py-2.5 text-sm leading-relaxed text-warn/90">
           One-time setup so messages pop up over anything playing: on the TV,
           open the D6 Remote app and either press{' '}
           <span className="font-medium">Allow display over other apps</span>{' '}

@@ -45,7 +45,7 @@ export function RemotePanel({
     `dpad-button absolute flex h-14 w-14 items-center justify-center rounded-full text-fg disabled:opacity-40 disabled:pointer-events-none ${label}`;
 
   return (
-    <Panel title="Remote" icon={<Power className="h-3.5 w-3.5" aria-hidden />}>
+    <Panel className="remote-shell" title="Remote" icon={<Power className="h-3.5 w-3.5" aria-hidden />}>
       <div className="flex justify-center py-5">
         {/* Gradient halo ring with dial ticks and the D-pad floating inside. */}
         <div className="relative h-[252px] w-[252px] min-[380px]:h-[276px] min-[380px]:w-[276px] sm:h-[296px] sm:w-[296px]">
@@ -182,8 +182,8 @@ export function RemotePanel({
             onClick={onMute}
           />
         </div>
-        <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
-          <span className="uppercase tracking-[0.18em]">Volume</span>
+        <div className="mt-2 flex items-center justify-between text-sm text-muted">
+          <span className="">Volume</span>
           <span className="stat-value">
             {volume ? `${volume.level} / ${volume.max}` : '—'}
           </span>
@@ -191,7 +191,7 @@ export function RemotePanel({
         </div>
       </div>
 
-      <p className="mt-4 hidden text-center text-[11px] leading-relaxed text-muted sm:block">
+      <p className="mt-4 hidden text-center text-sm leading-relaxed text-muted sm:block">
         Keyboard: arrows · Enter · Esc · H · M · + / −
       </p>
     </Panel>

@@ -19,8 +19,8 @@ interface DeviceInfoCardProps {
 function Chip({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-line/60 bg-ink/40 px-3 py-2">
-      <dt className="text-[9px] uppercase tracking-[0.16em] text-muted">{label}</dt>
-      <dd className="mt-0.5 truncate text-xs font-medium text-fg/90" title={value}>
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="mt-0.5 break-words text-xs font-medium text-fg/90" title={value}>
         {value}
       </dd>
     </div>
@@ -45,7 +45,7 @@ export function DeviceInfoCard({
       title="Device"
       icon={<Tv className="h-3.5 w-3.5" aria-hidden />}
       action={
-        <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+        <span className="inline-flex items-center gap-1.5 text-sm text-muted">
           <Cpu className="h-3 w-3" aria-hidden />
           {device ? `Android ${device.androidVersion} · API ${device.sdkInt}` : '—'}
         </span>
@@ -88,7 +88,7 @@ export function DeviceInfoCard({
             );
           })}
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           {clients
             ? clients.paired >= clients.max
               ? 'All remote slots are in use. To free one, open this dashboard on that browser and log out — or reset pairing on the TV.'
@@ -97,7 +97,7 @@ export function DeviceInfoCard({
         </p>
       </div>
 
-      <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted">
+      <p className="mt-3 flex items-center gap-1.5 text-sm text-muted">
         <Smartphone className="h-3 w-3 shrink-0" aria-hidden />
         Last communication with the D6: {formatRelativeTime(lastCommunication, now)}.
       </p>

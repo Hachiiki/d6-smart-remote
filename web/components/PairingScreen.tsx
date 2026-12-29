@@ -79,7 +79,7 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
 
           <div className="relative mb-5 flex items-center gap-2 text-accent">
             <ShieldCheck className="h-5 w-5" aria-hidden />
-            <span className="text-xs font-semibold uppercase tracking-[0.22em]">
+            <span className="text-xs font-semibold">
               Pair your D6
             </span>
           </div>
@@ -110,7 +110,7 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
               maxLength={6}
               autoFocus
               placeholder="000000"
-              className="stat-value w-full rounded-2xl border border-line bg-ink/70 px-4 py-4 text-center font-mono text-3xl font-semibold tracking-[0.35em] text-accent shadow-[0_0_40px_-18px_rgba(69,200,255,0.8)] placeholder:text-muted/40 backdrop-blur transition focus:border-accent/70 focus:shadow-[0_0_50px_-14px_rgba(69,200,255,0.9)] focus:outline-none"
+              className="stat-value w-full rounded-2xl border border-line bg-ink/70 px-4 py-4 text-center font-mono text-3xl font-semibold text-accent shadow-[0_0_40px_-18px_rgba(69,200,255,0.8)] placeholder:text-muted/40 backdrop-blur transition focus:border-accent/70 focus:shadow-[0_0_50px_-14px_rgba(69,200,255,0.9)] focus:outline-none"
             />
 
             {error && (
@@ -135,7 +135,7 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
           <ol className="relative mt-6 space-y-3">
             {STEPS.map((step, index) => (
               <li key={step.title} className="flex items-start gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent-soft/60 text-[11px] font-bold text-accent">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent-soft/60 text-sm font-bold text-accent">
                   {index + 1}
                 </span>
                 <div className="min-w-0">
@@ -151,14 +151,14 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
             ))}
           </ol>
 
-          <p className="relative mt-6 border-t border-line/70 pt-4 text-[11px] leading-relaxed text-muted">
+          <p className="relative mt-6 border-t border-line/70 pt-4 text-sm leading-relaxed text-muted">
             Pairing uses a one-time code and an HttpOnly cookie. The D6 stores its
             device token in the Android Keystore. No TV network configuration is
             required.
           </p>
         </section>
 
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted">
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-sm text-muted">
           <MonitorSmartphone className="h-3.5 w-3.5" aria-hidden />
           One TV, up to three paired browsers — installable as an app on your phone.
         </p>

@@ -29,7 +29,7 @@ export function Panel({
               {icon}
             </span>
           ) : null}
-          <h2 className="truncate text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">
+          <h2 className="break-words text-sm font-semibold text-muted">
             {title}
           </h2>
         </div>

@@ -48,7 +48,7 @@ export function AppLauncher({
       action={
         <div className="flex items-center gap-2">
           {sorted.length > 0 && (
-            <span className="stat-value rounded-md border border-line/70 bg-ink/50 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+            <span className="stat-value rounded-md border border-line/70 bg-ink/50 px-1.5 py-0.5 text-sm font-medium text-muted">
               {sorted.length} apps
             </span>
           )}
@@ -56,7 +56,7 @@ export function AppLauncher({
             type="button"
             onClick={onRefresh}
             disabled={disabled || loading}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-muted transition hover:bg-panel-2 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-muted transition hover:bg-panel-2 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -115,7 +115,7 @@ export function AppLauncher({
                 }`}
               >
                 {running && (
-                  <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-1 rounded-full border border-accent/50 bg-ink px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-accent shadow-[0_0_14px_-4px_rgba(69,200,255,0.9)]">
+                  <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-1 rounded-full border border-accent/50 bg-ink px-2 py-0.5 text-sm font-semibold tracking-wide text-accent shadow-[0_0_14px_-4px_rgba(69,200,255,0.9)]">
                     <Play className="h-2.5 w-2.5" aria-hidden />
                     On
                   </span>
@@ -135,7 +135,7 @@ export function AppLauncher({
                     <Loader2 className="absolute -right-1 -top-1 h-4 w-4 animate-spin text-accent" />
                   )}
                 </span>
-                <span className="line-clamp-2 w-full text-[11px] leading-tight text-fg/90">
+                <span className="break-words w-full text-sm leading-tight text-fg/90">
                   {app.label}
                 </span>
               </button>

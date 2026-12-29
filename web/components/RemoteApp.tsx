@@ -8,6 +8,9 @@ import {
   Tv,
   Users,
   WifiOff,
+  Gamepad2,
+  LayoutGrid,
+  MessageSquare,
 } from 'lucide-react';
 import type { ActionType, AppInfo } from '@d6/protocol';
 import { useRemote } from '@/hooks/useRemote';
@@ -60,7 +63,7 @@ function RemotesPill({
       </span>
       <span className="hidden sm:inline">remotes</span>
       {clients.connected > 1 && (
-        <span className="stat-value text-[10px] text-muted">
+        <span className="stat-value text-sm text-muted">
           · {clients.connected} live
         </span>
       )}
@@ -162,6 +165,7 @@ export function RemoteApp() {
     [notifySending, pushToast, remote.sendNotification],
   );
 
+  const [tab, setTab] = useState('remote');
   const handleWake = useCallback(() => {
     setPowerOpen(false);
     void run('WAKE', undefined, 'Wake signal sent to the D6');
@@ -264,6 +268,8 @@ export function RemoteApp() {
     );
   }
 
+  const show = (name: string) => (tab === name ? '' : 'max-lg:hidden');
+
   const status =
     remote.relay === 'open'
       ? remote.deviceOnline
@@ -283,10 +289,10 @@ export function RemoteApp() {
               <Tv className="h-5 w-5 text-accent" aria-hidden />
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold tracking-tight text-fg">
+              <div className="break-words text-sm font-semibold tracking-tight text-fg">
                 D6 <span className="text-gradient">Smart Remote</span>
               </div>
-              <div className="truncate text-xs text-muted">
+              <div className="break-words text-xs text-muted">
                 {remote.device?.model ?? remote.deviceName}
               </div>
             </div>
@@ -312,7 +318,7 @@ export function RemoteApp() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(env(safe-area-inset-bottom)+5rem)] pt-3 sm:px-6 sm:pt-4">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-3 sm:px-6 sm:pt-4">
         {!remote.deviceOnline && <OfflineBanner />}
 
         {/* Mobile: one compact strip; sm+: the full hero cards. */}
@@ -341,7 +347,7 @@ export function RemoteApp() {
         <div className="rule-gradient mb-4 hidden sm:block" aria-hidden />
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start">
-          <div className="lg:sticky lg:top-24">
+          <div className={`mx-auto w-full max-w-md lg:sticky lg:top-24 ${show('remote')}`}>
             <RemotePanel
               disabled={!remote.deviceOnline}
               volume={remote.volume}
@@ -350,13 +356,14 @@ export function RemoteApp() {
               onVolumeChange={handleVolumeChange}
               onPower={() => setPowerOpen(true)}
             />
-            <p className="mt-3 hidden items-center justify-center gap-1.5 text-[11px] text-muted lg:flex">
+            <p className="mt-3 hidden items-center justify-center gap-1.5 text-sm text-muted lg:flex">
               <Signal className="h-3 w-3" aria-hidden />
               Every command is relayed end-to-end over an authenticated WebSocket.
             </p>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
+            <div className={show('message')}>
             <NotifyCard
               disabled={!remote.deviceOnline}
               sending={notifySending}
@@ -367,6 +374,8 @@ export function RemoteApp() {
                 null
               }
             />
+            </div>
+            <div className={show('apps')}>
             <AppLauncher
               apps={remote.apps}
               loading={remote.appsLoading}
@@ -376,10 +385,14 @@ export function RemoteApp() {
               onLaunch={(app) => void handleLaunch(app)}
               onRefresh={() => void remote.refreshApps()}
             />
+            </div>
+            <div className={show('tv')}>
             <UpdateCard
               appVersion={remote.device?.appVersion ?? null}
               deviceOnline={remote.deviceOnline}
             />
+            </div>
+            <div className={show('tv')}>
             <DeviceInfoCard
               device={remote.device}
               deviceName={remote.deviceName}
@@ -388,9 +401,32 @@ export function RemoteApp() {
               lastCommunication={remote.lastCommunication}
               clients={remote.clients}
             />
+            </div>
           </div>
         </div>
       </main>
+
+      <nav className="tabbar lg:hidden" aria-label="Sections">
+        {[
+          { id: 'remote', label: 'Remote', Icon: Gamepad2 },
+          { id: 'message', label: 'Message', Icon: MessageSquare },
+          { id: 'apps', label: 'Apps', Icon: LayoutGrid },
+          { id: 'tv', label: 'TV info', Icon: Tv },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={tab === id ? 'page' : undefined}
+            onClick={() => {
+              setTab(id);
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            <Icon className="h-6 w-6" aria-hidden />
+            {label}
+          </button>
+        ))}
+      </nav>
 
       <PowerSheet
         open={powerOpen}

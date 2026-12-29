@@ -25,30 +25,30 @@ export function UsageCard({ activity, deviceOnline, className }: UsageCardProps)
       title="Usage today"
       icon={<Timer className="h-3.5 w-3.5" aria-hidden />}
       action={
-        <span className="text-[11px] text-muted">since the TV&apos;s midnight</span>
+        <span className="text-sm text-muted">since the TV&apos;s midnight</span>
       }
       className={className}
     >
       <div className="grid grid-cols-[1.2fr_1fr] gap-3">
         <div className="rounded-2xl border border-accent/25 bg-accent-soft/50 p-3">
-          <div className="text-[10px] uppercase tracking-[0.18em] text-muted">
+          <div className="text-sm text-muted">
             Screen on
           </div>
           <div className="stat-value mt-0.5 text-2xl font-bold text-gradient">
             {hasData ? formatDuration(activity.onMs) : '—'}
           </div>
-          <div className="mt-0.5 text-[10px] text-muted">
+          <div className="mt-0.5 text-sm text-muted">
             {total > 0 ? `${Math.round(onShare)}% of tracked time` : 'no data yet'}
           </div>
         </div>
         <div className="rounded-2xl border border-line/80 bg-panel-2/60 p-3">
-          <div className="text-[10px] uppercase tracking-[0.18em] text-muted">
+          <div className="text-sm text-muted">
             Rested
           </div>
           <div className="stat-value mt-0.5 text-2xl font-bold text-fg/85">
             {hasData ? formatDuration(activity.restMs) : '—'}
           </div>
-          <div className="mt-0.5 text-[10px] text-muted">screen off time</div>
+          <div className="mt-0.5 text-sm text-muted">screen off time</div>
         </div>
       </div>
 
@@ -65,7 +65,7 @@ export function UsageCard({ activity, deviceOnline, className }: UsageCardProps)
             aria-hidden
           />
         </div>
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted">
+        <div className="mt-1.5 flex items-center justify-between text-sm text-muted">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
             On
@@ -81,7 +81,7 @@ export function UsageCard({ activity, deviceOnline, className }: UsageCardProps)
       </div>
 
       {!deviceOnline && (
-        <p className="mt-3 text-[11px] leading-relaxed text-muted">
+        <p className="mt-3 text-sm leading-relaxed text-muted">
           Counters resume when the D6 reconnects.
         </p>
       )}

@@ -52,8 +52,8 @@ function VersionChip({ label, value, tone }: { label: string; value: string; ton
         : 'border-line/80 text-muted';
   return (
     <span className="inline-flex items-baseline gap-1.5">
-      <span className="text-[10px] uppercase tracking-[0.14em] text-muted">{label}</span>
-      <span className={`rounded-md border bg-ink/60 px-1.5 py-0.5 font-mono text-[11px] ${toneClass}`}>
+      <span className="text-sm text-muted">{label}</span>
+      <span className={`rounded-md border bg-ink/60 px-1.5 py-0.5 font-mono text-sm ${toneClass}`}>
         {value}
       </span>
     </span>
@@ -116,7 +116,7 @@ export function UpdateCard({ appVersion, deviceOnline }: UpdateCardProps) {
         <button
           type="button"
           onClick={() => void check(true)}
-          className="rounded-lg px-2 py-1 text-[11px] font-medium text-muted transition hover:bg-panel-2 hover:text-fg"
+          className="rounded-lg px-2 py-1 text-sm font-medium text-muted transition hover:bg-panel-2 hover:text-fg"
         >
           Recheck
         </button>
@@ -209,7 +209,7 @@ export function UpdateCard({ appVersion, deviceOnline }: UpdateCardProps) {
               .
             </p>
             {appVersion != null && isNewer(appVersion, STABLE_SIGNING_SINCE) && (
-              <p className="mt-2 rounded-lg border border-warn/25 bg-warn/5 px-2.5 py-2 text-[11px] leading-relaxed text-warn/90">
+              <p className="mt-2 rounded-lg border border-warn/25 bg-warn/5 px-2.5 py-2 text-sm leading-relaxed text-warn/90">
                 Versions before v1.1.2 were signed with temporary keys, so
                 Android will refuse this update over the installed app
                 (&quot;App not installed&quot;). One-time fix: download the APK from

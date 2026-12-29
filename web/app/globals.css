@@ -2,19 +2,19 @@
 
 @theme {
   /* Deep-space ink with a cold blue cast — TV-room at night. */
-  --color-ink: #04060b;
-  --color-panel: #0a0f18;
-  --color-panel-2: #101828;
-  --color-line: #1c2738;
-  --color-fg: #eaf1fb;
-  --color-muted: #8fa0b8;
-  --color-accent: #45c8ff;
-  --color-violet: #a78bfa;
-  --color-magenta: #e879f9;
-  --color-accent-soft: #0c2436;
-  --color-good: #34d399;
-  --color-warn: #fbbf24;
-  --color-bad: #ff7272;
+  --color-ink: #eef1f6;
+  --color-panel: #ffffff;
+  --color-panel-2: #f4f6fa;
+  --color-line: #c9d1de;
+  --color-fg: #0f1623;
+  --color-muted: #465268;
+  --color-accent: #1d4ed8;
+  --color-violet: #1d4ed8;
+  --color-magenta: #1d4ed8;
+  --color-accent-soft: #e2eafc;
+  --color-good: #047857;
+  --color-warn: #8a4b00;
+  --color-bad: #b42318;
   --font-sans: Inter, "Inter var", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
@@ -22,7 +22,7 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
   scrollbar-gutter: stable;
 }
 
@@ -538,3 +538,26 @@ input[type="range"].volume-range:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* Flat light redesign: solid surfaces, no glow. The remote stays dark, like the object. */
+body { background-image: none; }
+body::before, body::after, .panel-sheen::before { display: none; }
+.glass { background: var(--color-panel); border: 1px solid var(--color-line); box-shadow: none; backdrop-filter: none; }
+.glass-hover:hover { transform: none; box-shadow: none; border-color: var(--color-accent); }
+.glow-breathe { animation: none; box-shadow: none; }
+.text-gradient { background: none; color: inherit; -webkit-text-fill-color: currentColor; }
+.remote-shell {
+  --color-panel: #141a26; --color-panel-2: #232c3d; --color-line: #3a465c;
+  --color-fg: #ffffff; --color-muted: #c3ccdb; --color-accent: #8fb2ff; --color-accent-soft: #232c3d;
+  color: var(--color-fg);
+}
+.remote-shell .dpad-ring { background: #232c3d; box-shadow: none; border: 1px solid var(--color-line); }
+.remote-shell .dpad-button { background: #303b51; border-color: #4a5872; color: #fff; box-shadow: none; }
+.remote-shell .dpad-ok { background: #2f62e0; color: #fff; box-shadow: none; }
+.tabbar {
+  position: fixed; inset: auto 0 0 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: #fff; border-top: 1px solid var(--color-line); padding-bottom: env(safe-area-inset-bottom);
+}
+.tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 2px; font-size: 0.875rem; color: var(--color-muted); border-top: 3px solid transparent; }
+.tabbar button[aria-current] { color: var(--color-accent); border-top-color: var(--color-accent); font-weight: 600; }
+@media (min-width: 1024px) { .tabbar { display: none; } }
