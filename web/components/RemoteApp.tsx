@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   MessageSquare,
 } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 import type { ActionType, AppInfo } from '@d6/protocol';
 import { useRemote } from '@/hooks/useRemote';
 import { useNow } from '@/hooks/useNow';
@@ -297,10 +298,13 @@ export function RemoteApp() {
             </button>
           ))}
         </nav>
-        <button type="button" className="forget" onClick={() => void handleForget()}>
-          <LogOut className="h-5 w-5" aria-hidden />
-          <span>Forget browser</span>
-        </button>
+        <div className="top-actions">
+          <ThemeToggle />
+          <button type="button" className="forget" onClick={() => void handleForget()}>
+            <LogOut className="h-5 w-5" aria-hidden />
+            <span>Forget browser</span>
+          </button>
+        </div>
       </header>
 
       <main className="page">
@@ -321,26 +325,26 @@ export function RemoteApp() {
         )}
         <div hidden={tab !== 'message'}>
           <NotifyCard
-              disabled={!remote.deviceOnline}
-              sending={notifySending}
-              onSend={handleSendNotification}
-              bannerReady={
-                (remote.device?.canDrawOverlays ||
-                  remote.device?.accessibilityOverlayAvailable) ??
-                null
-              }
-            />
+            disabled={!remote.deviceOnline}
+            sending={notifySending}
+            onSend={handleSendNotification}
+            bannerReady={
+              (remote.device?.canDrawOverlays ||
+                remote.device?.accessibilityOverlayAvailable) ??
+              null
+            }
+          />
         </div>
         {tab === 'apps' && (
           <AppLauncher
-              apps={remote.apps}
-              loading={remote.appsLoading}
-              disabled={!remote.deviceOnline}
-              launchingPackage={launchingPackage}
-              runningPackage={activity.foreground?.packageName ?? null}
-              onLaunch={(app) => void handleLaunch(app)}
-              onRefresh={() => void remote.refreshApps()}
-            />
+            apps={remote.apps}
+            loading={remote.appsLoading}
+            disabled={!remote.deviceOnline}
+            launchingPackage={launchingPackage}
+            runningPackage={activity.foreground?.packageName ?? null}
+            onLaunch={(app) => void handleLaunch(app)}
+            onRefresh={() => void remote.refreshApps()}
+          />
         )}
         {tab === 'tv' && (
           <div className="duo">

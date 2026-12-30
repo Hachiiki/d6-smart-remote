@@ -1,5 +1,6 @@
 'use client';
 
+import { ThemeToggle } from './ThemeToggle';
 import { useState, type FormEvent } from 'react';
 import {
   Loader2,
@@ -54,6 +55,9 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
 
   return (
     <main className="relative flex min-h-screen items-center justify-center px-4 py-10">
+      {/* Page-level control: outside the animated card */}
+      <ThemeToggle className="pairing-toggle" />
+
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-3">
           <div className="glow-breathe flex h-11 w-11 items-center justify-center rounded-2xl border border-accent/30 bg-accent-soft">
@@ -79,9 +83,7 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
 
           <div className="relative mb-5 flex items-center gap-2 text-accent">
             <ShieldCheck className="h-5 w-5" aria-hidden />
-            <span className="text-xs font-semibold">
-              Pair your D6
-            </span>
+            <span className="text-xs font-semibold">Pair your D6</span>
           </div>
 
           <h1 className="relative text-2xl font-semibold tracking-tight text-fg">
@@ -110,13 +112,13 @@ export function PairingScreen({ onPair }: PairingScreenProps) {
               maxLength={6}
               autoFocus
               placeholder="000000"
-              className="stat-value w-full rounded-2xl border border-line bg-ink/70 px-4 py-4 text-center font-mono text-3xl font-semibold text-accent placeholder:text-muted/40 backdrop-blur transition focus:border-accent/70 focus:outline-none"
+              className="stat-value w-full rounded-2xl border border-line bg-panel2/70 px-4 py-4 text-center font-mono text-3xl font-semibold text-accent placeholder:text-muted/40 backdrop-blur transition focus:border-accent/70 focus:outline-none"
             />
 
             {error && (
               <p
                 role="alert"
-                className="toast-in mt-3 rounded-xl border border-bad/30 bg-bad/10 px-3 py-2 text-sm leading-relaxed text-bad"
+                className="rise-in mt-3 rounded-xl border border-bad/30 bg-bad/10 px-3 py-2 text-sm leading-relaxed text-bad"
               >
                 {error}
               </p>

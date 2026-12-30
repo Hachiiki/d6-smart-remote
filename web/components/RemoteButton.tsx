@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  useState,
-  type ButtonHTMLAttributes,
-  type ReactNode,
-} from 'react';
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 type Variant = 'default' | 'accent' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
@@ -19,22 +15,6 @@ interface RemoteButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   shape?: Shape;
   pressed?: boolean;
 }
-
-const VARIANT_CLASSES: Record<Variant, string> = {
-  default:
-    'border-line bg-panel-2/80 text-fg backdrop-blur hover:border-accent/50 hover:bg-[#16202e]',
-  accent:
-    'border-transparent text-panel bg-accent hover:brightness-110',
-  ghost:
-    'border-transparent bg-transparent text-muted hover:bg-panel-2/80 hover:text-fg',
-  danger: 'border-bad/40 bg-bad/10 text-bad hover:bg-bad/20',
-};
-
-const SIZE_CLASSES: Record<Size, string> = {
-  sm: 'h-11 px-3 text-sm',
-  md: 'h-12 px-5 text-base',
-  lg: 'h-16 px-6 text-lg',
-};
 
 export function RemoteButton({
   icon,
@@ -58,20 +38,11 @@ export function RemoteButton({
   return (
     <button
       type="button"
-      data-pressed={isPressed ? 'true' : 'false'}
-      aria-label={showLabel ? undefined : label}
-      aria-pressed={pressed === undefined ? undefined : pressed}
-      className={[
-        'relative inline-flex select-none items-center justify-center gap-2 border font-medium transition duration-150',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-        'disabled:pointer-events-none disabled:opacity-40',
-        'active:scale-[0.97] data-[pressed=true]:scale-[0.96]',
-        'data-[pressed=true]:border-accent data-[pressed=true]:',
-        shape === 'circle' ? 'rounded-full' : 'rounded-2xl',
-        VARIANT_CLASSES[variant],
-        SIZE_CLASSES[size],
-        className,
-      ].join(' ')}
+      className={`remote-btn ${className}`}
+      data-variant={variant}
+      data-size={size}
+      data-shape={shape}
+      data-pressed={isPressed || undefined}
       onPointerDown={(event) => {
         setLocallyPressed(true);
         onPointerDown?.(event);
