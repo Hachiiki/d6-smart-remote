@@ -3,7 +3,11 @@ package com.d6.remote
 import android.util.Log
 
 /** How a message from the web remote actually reached the viewer. */
-enum class DeliveryMethod { APP_OVERLAY, ACCESSIBILITY_OVERLAY, NOTIFICATION }
+enum class DeliveryMethod(val wireName: String) {
+    APP_OVERLAY("app_overlay"),
+    ACCESSIBILITY_OVERLAY("accessibility_overlay"),
+    NOTIFICATION("notification"),
+}
 
 /**
  * One candidate on-screen banner path. Production has two: the regular

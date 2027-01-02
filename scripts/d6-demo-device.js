@@ -40,6 +40,9 @@ const bootedAt = Date.now();
 let onMsAtBoot = 2 * 3600 * 1000 + 14 * 60 * 1000; // pretend it was on earlier today
 let restMsAtBoot = 40 * 60 * 1000;
 let currentAppIndex = 0;
+// --- Simulated message history (what the v1.4 Android app stores on-disk) ---
+let messageHistory = [];
+let historySeq = 0;
 const installedApps = [
   { packageName: 'com.netflix.mediaclient', label: 'Netflix' },
   { packageName: 'com.google.android.youtube.tv', label: 'YouTube' },
@@ -181,7 +184,31 @@ function handleCommand(envelope) {
       break;
     case 'SHOW_NOTIFICATION':
       console.log(`TV_NOTIFICATION ${payload.title || ''} :: ${payload.message || ''}`);
+      // Simulated on-device recording; the real app dedupes by command id.
+      messageHistory.unshift({
+        id: `demo-${++historySeq}`,
+        title: payload.title || '',
+        message: payload.message || '',
+        sender: 'Web remote',
+        receivedAt: Date.now(),
+        delivered: true,
+        deliveryMethod: 'accessibility_overlay',
+      });
+      messageHistory = messageHistory.slice(0, 200);
       result(id, true, 'Message shown on the TV');
+      break;
+    case 'GET_MESSAGE_HISTORY':
+      result(id, true, `${messageHistory.length} messages in history`, null, {
+        entries: messageHistory,
+      });
+      break;
+    case 'CLEAR_MESSAGE_HISTORY':
+      messageHistory = [];
+      result(id, true, 'Message history cleared');
+      break;
+    case 'OPEN_POWER_MENU':
+      console.log('TV_POWER_MENU opened (simulated)');
+      result(id, true, 'Power menu opened on the D6 — choose an option on the TV screen');
       break;
     case 'WAKE':
       if (!screenOn) {

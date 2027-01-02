@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  History as HistoryIcon,
   Loader2,
   LogOut,
   Signal,
@@ -20,6 +21,7 @@ import { liveActivity } from '@/lib/activity';
 import { errorMessage, errorFromUnknown } from '@/lib/errors';
 import { AppLauncher } from './AppLauncher';
 import { DeviceInfoCard } from './DeviceInfoCard';
+import { HistoryCard } from './HistoryCard';
 import { NotifyCard } from './NotifyCard';
 import { PairingScreen } from './PairingScreen';
 import { PowerSheet } from './PowerSheet';
@@ -151,6 +153,7 @@ export function RemoteApp() {
         const result = await remote.sendNotification(title, message);
         if (result.success) {
           pushToast('Message sent to the TV', 'good');
+          void remote.refreshHistory();
         } else {
           pushToast(errorMessage(result), 'bad');
         }
@@ -160,14 +163,43 @@ export function RemoteApp() {
         setNotifySending(false);
       }
     },
-    [notifySending, pushToast, remote.sendNotification],
+    [notifySending, pushToast, remote.refreshHistory, remote.sendNotification],
   );
+
+  /** Clear-history wrapper: toasts the honest outcome either way. */
+  const handleClearHistory = useCallback(async () => {
+    const result = await remote.clearHistory();
+    if (!result) {
+      pushToast('Could not clear history — is the D6 online?', 'bad');
+      return { ok: false, message: 'offline' };
+    }
+    if (result.success) {
+      pushToast('Message history cleared on the D6', 'good');
+      return { ok: true, message: 'cleared' };
+    }
+    pushToast(errorMessage(result), 'bad');
+    return { ok: false, message: result.message };
+  }, [pushToast, remote.clearHistory]);
 
   const [tab, setTab] = useState('remote');
 
   const handleWake = useCallback(() => {
     setPowerOpen(false);
     void run('WAKE', undefined, 'Wake signal sent to the D6');
+  }, [run]);
+
+  /**
+   * Opens Android's power menu on the D6 (accessibility global action). The
+   * sheet closes on purpose: nothing is shut down yet, and the user needs
+   * the D-pad (or keyboard arrows) back to pick an option in the TV menu.
+   */
+  const handleOpenPowerMenu = useCallback(() => {
+    setPowerOpen(false);
+    void run(
+      'OPEN_POWER_MENU',
+      undefined,
+      'Power menu opened — pick an option on the TV screen',
+    );
   }, [run]);
 
   const handleForget = useCallback(async () => {
@@ -279,6 +311,7 @@ export function RemoteApp() {
   const tabs = [
     { id: 'remote', label: 'Remote', Icon: Gamepad2 },
     { id: 'message', label: 'Message', Icon: MessageSquare },
+    { id: 'history', label: 'History', Icon: HistoryIcon },
     { id: 'apps', label: 'Apps', Icon: LayoutGrid },
     { id: 'tv', label: 'TV info', Icon: Tv },
   ];
@@ -335,6 +368,16 @@ export function RemoteApp() {
             }
           />
         </div>
+        <div hidden={tab !== 'history'}>
+          <HistoryCard
+            entries={remote.history}
+            loading={remote.historyLoading}
+            disabled={!remote.deviceOnline}
+            now={now}
+            onRefresh={() => void remote.refreshHistory()}
+            onClear={handleClearHistory}
+          />
+        </div>
         {tab === 'apps' && (
           <AppLauncher
             apps={remote.apps}
@@ -369,6 +412,7 @@ export function RemoteApp() {
         disabled={!remote.deviceOnline}
         onClose={() => setPowerOpen(false)}
         onWake={handleWake}
+        onOpenPowerMenu={handleOpenPowerMenu}
       />
       <Toasts toasts={toasts} onDismiss={dismissToast} />
     </div>

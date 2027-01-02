@@ -29,6 +29,8 @@ local.properties
 # OS
 .DS_Store
 Thumbs.db
+# Windows NTFS alternate data streams (appear as files in WSL)
+*:Zone.Identifier
 
 # Python
 __pycache__/

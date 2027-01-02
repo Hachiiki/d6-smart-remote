@@ -18,6 +18,7 @@ import com.google.gson.JsonObject
 class CommandExecutor(
     private val context: Context,
     private val screenTracker: ScreenTracker,
+    private val history: MessageHistoryStore,
 ) {
     private val volume = VolumeController(context)
     private val launcher = AppLauncher(context)
@@ -28,6 +29,7 @@ class CommandExecutor(
     fun execute(
         action: String,
         payload: JsonObject?,
+        commandId: String?,
         connectionState: String,
         lastCommunicationAt: Long?,
     ): CommandResultPayload {
@@ -57,13 +59,13 @@ class CommandExecutor(
                         ?: throw CommandException("BAD_PAYLOAD", "Missing packageName")
                     ok(launcher.launch(packageName))
                 }
-                Actions.SHOW_NOTIFICATION -> {
-                    val title = validated.payload?.get("title")?.asString
-                        ?: throw CommandException("BAD_PAYLOAD", "Missing title")
-                    val message = validated.payload?.get("message")?.asString
-                        ?: throw CommandException("BAD_PAYLOAD", "Missing message")
-                    notifier.show(title, message)
+                Actions.SHOW_NOTIFICATION -> showNotification(validated, commandId)
+                Actions.GET_MESSAGE_HISTORY -> historyResult()
+                Actions.CLEAR_MESSAGE_HISTORY -> {
+                    history.clear()
+                    ok("Message history cleared")
                 }
+                Actions.OPEN_POWER_MENU -> openPowerMenu()
                 Actions.GET_STATE -> stateResult(connectionState, lastCommunicationAt)
                 Actions.WAKE -> {
                     wake()
@@ -98,6 +100,97 @@ class CommandExecutor(
                 code = "INTERNAL_ERROR",
             )
         }
+    }
+
+    /**
+     * Shows the message on the TV and records it in the persistent history,
+     * including the honest delivery outcome. A command whose id was already
+     * recorded is executed (the banner still shows) but not recorded twice.
+     */
+    private fun showNotification(
+        validated: ValidatedCommand,
+        commandId: String?,
+    ): CommandResultPayload {
+        val title = validated.payload?.get("title")?.asString
+            ?: throw CommandException("BAD_PAYLOAD", "Missing title")
+        val message = validated.payload?.get("message")?.asString
+            ?: throw CommandException("BAD_PAYLOAD", "Missing message")
+        return try {
+            val outcome = notifier.show(title, message)
+            history.record(
+                MessageHistoryEntry(
+                    id = MessageHistoryStore.newEntryId(),
+                    title = title,
+                    message = message,
+                    sender = MessageHistoryStore.SENDER_WEB_REMOTE,
+                    receivedAt = System.currentTimeMillis(),
+                    delivered = true,
+                    deliveryMethod = outcome.method.wireName,
+                ),
+                dedupeKey = commandId,
+            )
+            CommandResultPayload(success = true, message = outcome.message)
+        } catch (error: CommandException) {
+            // The message was received even though delivery failed: record
+            // the attempt with its honest outcome, then let the regular
+            // failure handling answer the browser.
+            history.record(
+                MessageHistoryEntry(
+                    id = MessageHistoryStore.newEntryId(),
+                    title = title,
+                    message = message,
+                    sender = MessageHistoryStore.SENDER_WEB_REMOTE,
+                    receivedAt = System.currentTimeMillis(),
+                    delivered = false,
+                    deliveryMethod = null,
+                ),
+                dedupeKey = commandId,
+            )
+            throw error
+        }
+    }
+
+    /** The stored history, newest first, for GET_MESSAGE_HISTORY. */
+    private fun historyResult(): CommandResultPayload {
+        val entries = history.entries()
+        val data = JsonObject()
+        data.add("entries", Protocol.gson.toJsonTree(MessageHistoryData(entries)))
+        return CommandResultPayload(
+            success = true,
+            message = "${entries.size} message${if (entries.size == 1) "" else "s"} in history",
+            data = data,
+        )
+    }
+
+    /**
+     * Opens Android's own power menu on the D6 through the enabled
+     * accessibility service (GLOBAL_ACTION_POWER_DIALOG — a public API since
+     * Android 5). This is the only power action a normal APK can take beyond
+     * WAKE: direct sleep/shutdown need system-only permissions.
+     *
+     * Honest scope: success means Android accepted the action and the menu is
+     * being shown on the D6's HDMI output. What the firmware's menu offers
+     * (sleep / restart / power off) and whether a given item works is decided
+     * on the TV screen — nothing has been shut down yet, and no HDMI-CEC
+     * command is ever sent; the television stays powered on.
+     */
+    private fun openPowerMenu(): CommandResultPayload {
+        val service = RemoteAccessibilityService.instance
+            ?: throw CommandException(
+                "ACCESSIBILITY_NOT_ENABLED",
+                "Enable D6 Remote Control in Android TV Settings > Accessibility",
+            )
+        val accepted = service.performGlobal(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+        if (!accepted) {
+            throw CommandException(
+                "POWER_MENU_UNSUPPORTED",
+                "This firmware did not accept the power-menu action",
+            )
+        }
+        return CommandResultPayload(
+            success = true,
+            message = "Power menu opened on the D6 — choose an option on the TV screen",
+        )
     }
 
     private fun navigation(action: String, message: String): CommandResultPayload {

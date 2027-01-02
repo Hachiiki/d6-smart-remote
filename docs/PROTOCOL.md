@@ -61,7 +61,10 @@ undocumented device behaviour.
 | `GET_APPS` | – | leanback/launcher apps with icons (base64 WebP) |
 | `LAUNCH_APP` | `{ packageName }` | verifies the launch; honest failure codes |
 | `GET_STATE` | – | volume + connection + device info snapshot, plus the `activity` block |
-| `SHOW_NOTIFICATION` | `{ title: 1–80, message: 1–200 }` | shows the message on the TV as an on-screen banner over any app — via "Display over other apps" when allowed, else via the enabled accessibility service (`TYPE_ACCESSIBILITY_OVERLAY`, no permission needed); otherwise posts a heads-up notification (Android 13+ needs the notification permission) — fails with `NOTIFICATION_BLOCKED` when notifications are disabled. See [ACCESSIBILITY-OVERLAY.md](ACCESSIBILITY-OVERLAY.md) |
+| `SHOW_NOTIFICATION` | `{ title: 1–80, message: 1–200 }` | shows the message on the TV as an on-screen banner over any app — via "Display over other apps" when allowed, else via the enabled accessibility service (`TYPE_ACCESSIBILITY_OVERLAY`, no permission needed); otherwise posts a heads-up notification (Android 13+ needs the notification permission) — fails with `NOTIFICATION_BLOCKED` when notifications are disabled. Every delivery is recorded in the on-device message history (app v1.4+). See [ACCESSIBILITY-OVERLAY.md](ACCESSIBILITY-OVERLAY.md) and [MESSAGE-HISTORY.md](MESSAGE-HISTORY.md) |
+| `GET_MESSAGE_HISTORY` | – | app v1.4+: returns the messages the D6 has received, newest first — see below |
+| `CLEAR_MESSAGE_HISTORY` | – | app v1.4+: wipes the stored history **on the device** |
+| `OPEN_POWER_MENU` | – | app v1.4+: opens Android's own power menu on the D6 via `GLOBAL_ACTION_POWER_DIALOG` (accessibility service). The menu is the confirmation step — nothing sleeps or shuts down until an option is picked on the TV screen. No HDMI-CEC command is ever sent. See [POWER-CONTROL.md](POWER-CONTROL.md) |
 | `WAKE` | – | screen/CPU wake via wake lock |
 | `SLEEP`, `POWER_OFF` | – | **always fail** with `SLEEP_REQUIRES_SYSTEM` / `POWER_OFF_REQUIRES_SYSTEM` — a normal APK cannot do these |
 
@@ -72,7 +75,12 @@ return `{ volume: { level, max, percent, muted } }`; `GET_APPS` returns
 same live block as in `STATE` and `device` includes `canDrawOverlays?` and
 `accessibilityOverlayAvailable?` — true when the corresponding on-screen
 banner path was verified to work on this firmware (the dashboard uses them
-for the "banner ready" hint).
+for the "banner ready" hint). `GET_MESSAGE_HISTORY` returns
+`{ entries: [{ id, title, message, sender, receivedAt, delivered, deliveryMethod }] }`
+— newest first, at most 200 entries (`deliveryMethod` is `app_overlay`,
+`accessibility_overlay` or `notification`, null when delivery failed; the
+device dedupes recordings by relay command id so a re-delivered command never
+creates a duplicate entry).
 
 The device pushes a `STATE` whenever the volume changes, the screen turns on
 or off, the foreground app changes, or every ~30 s so usage counters stay
@@ -85,8 +93,8 @@ Device-side result codes (in `COMMAND_RESULT.code`):
 
 `ACCESSIBILITY_NOT_ENABLED`, `ACTION_FAILED`, `APP_NOT_FOUND`,
 `LAUNCH_NOT_CONFIRMED`, `NAV_NO_WINDOW`, `NAV_NO_FOCUS`, `NOTIFICATION_BLOCKED`,
-`PERMISSION_DENIED`, `POWER_OFF_REQUIRES_SYSTEM`, `SLEEP_REQUIRES_SYSTEM`,
-`UNSUPPORTED`, `VOLUME_UNAVAILABLE`
+`PERMISSION_DENIED`, `POWER_MENU_UNSUPPORTED`, `POWER_OFF_REQUIRES_SYSTEM`,
+`SLEEP_REQUIRES_SYSTEM`, `UNSUPPORTED`, `VOLUME_UNAVAILABLE`
 
 Relay error codes (in `ERROR.code` and HTTP error bodies):
 

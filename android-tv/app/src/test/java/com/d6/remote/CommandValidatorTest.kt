@@ -115,4 +115,32 @@ class CommandValidatorTest {
             assertEquals("UNKNOWN_ACTION", error.code)
         }
     }
+
+    @Test
+    fun acceptsPowerMenuAndHistoryActionsWithoutPayload() {
+        for (action in listOf(
+            Actions.OPEN_POWER_MENU,
+            Actions.GET_MESSAGE_HISTORY,
+            Actions.CLEAR_MESSAGE_HISTORY,
+        )) {
+            val result = CommandValidator.validate(action, null)
+            assertEquals(action, result.action)
+        }
+    }
+
+    @Test
+    fun rejectsPayloadOnPowerMenuAndHistoryActions() {
+        for (action in listOf(
+            Actions.OPEN_POWER_MENU,
+            Actions.GET_MESSAGE_HISTORY,
+            Actions.CLEAR_MESSAGE_HISTORY,
+        )) {
+            try {
+                CommandValidator.validate(action, JsonObject().apply { addProperty("x", 1) })
+                fail("Expected CommandException for $action")
+            } catch (error: CommandException) {
+                assertEquals("BAD_PAYLOAD", error.code)
+            }
+        }
+    }
 }
