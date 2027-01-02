@@ -9,20 +9,26 @@ extends that to the project itself.
 | Part | Status |
 | --- | --- |
 | Wire protocol (`shared/protocol`) | Unit-tested (validation, fuzzing, closed-schema rejection) |
-| Relay (pairing, epochs, rate limits, origin checks, multi-remote sessions) | 23 unit tests pass; production build passes |
+| Relay (pairing, epochs, rate limits, origin checks, multi-remote sessions, history/power-menu routing) | 28 unit tests pass; production build passes |
 | Web dashboard | Typechecked; full remote UI exercised end-to-end against a live relay using `scripts/d6-demo-device.js` (volume, apps, navigation, pairing, TV notifications, live activity cards) |
 | Android app build | `assembleDebug` compiles; unit tests pass (protocol, validator, pairing code, backoff, updater parsing/version compare, banner window lifecycle, delivery fallback chain) |
 | Accessibility overlay banners (`TYPE_ACCESSIBILITY_OVERLAY`) | Implemented with a connect-time probe that verifies real window support and a full fallback chain; JVM-tested; **requires hardware verification on the D6 (Android 12, `D6_Android12_20240814-1740`) — see [ACCESSIBILITY-OVERLAY.md](ACCESSIBILITY-OVERLAY.md)** |
+| Message history (app v1.4+) | Store logic JVM-tested (ordering, dedupe, cap, restart round-trip, corrupt-file recovery); relay routing tested; UI typechecked + production build passes; **on-device behaviour requires the hardware checklist in [MESSAGE-HISTORY.md](MESSAGE-HISTORY.md)** |
+| D6 power control / power menu (app v1.4+) | Investigation + honest implementation documented in [POWER-CONTROL.md](POWER-CONTROL.md); relay routing tested incl. honest failure pass-through; **`GLOBAL_ACTION_POWER_DIALOG` acceptance and the firmware menu contents require the hardware checklist there** |
 | **Android app on physical D6 hardware** | **Not yet verified.** Everything below marked "requires hardware verification" |
 
 ## Things a normal APK cannot do (by design)
 
 These fail with explicit codes; they are not bugs:
 
-- **`POWER_OFF_REQUIRES_SYSTEM`** — powering off the stick or the TV requires
-  system permission. Use the TV remote, HDMI-CEC, or the stick's power
-  button.
-- **`SLEEP_REQUIRES_SYSTEM`** — deep sleep likewise. `WAKE` works (wake lock),
+- **`POWER_OFF_REQUIRES_SYSTEM`** — powering off the stick directly requires
+  the privileged `SHUTDOWN` intent. Since app v1.4 the supported alternative
+  is `OPEN_POWER_MENU`: the stick's own Android power menu opens over HDMI
+  (no HDMI-CEC command is sent; the TV stays on) and any power-off option is
+  confirmed on the TV screen. See [POWER-CONTROL.md](POWER-CONTROL.md).
+- **`SLEEP_REQUIRES_SYSTEM`** — sleep likewise (`PowerManager.goToSleep()` is
+  system-only). The firmware's own power menu may offer a sleep option; the
+  app never pretends to sleep the stick itself. `WAKE` works (wake lock),
   and only keeps the screen/CPU awake while the device is on; it cannot wake
   the stick from true power-off.
 

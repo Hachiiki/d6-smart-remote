@@ -25,6 +25,19 @@ traffic between them.
   D6 that have no overlay-permission screen at all; a system notification is
   the last-resort fallback. See
   [docs/ACCESSIBILITY-OVERLAY.md](docs/ACCESSIBILITY-OVERLAY.md).
+- **Message history** — every delivered message is recorded on the D6 itself
+  (last 200, deduped by command id) and listed in the dashboard's History
+  tab, newest first, with sender, delivery badge and timestamp. Survives TV
+  app restarts, browser refreshes and relay restarts; one tap clears it on
+  the stick for every paired remote. See
+  [docs/MESSAGE-HISTORY.md](docs/MESSAGE-HISTORY.md).
+- **D6 power control** — a dedicated D6-stick power sheet: **Wake** the
+  stick's screen, and **Open the D6 power menu** — Android's own power menu
+  drawn on the stick over HDMI via the accessibility service, with the
+  actual choice confirmed on the TV screen. Direct sleep/shutdown are
+  system-only on Android and fail honestly instead of being faked; the app
+  never sends HDMI-CEC commands, so the television stays powered on. See
+  [docs/POWER-CONTROL.md](docs/POWER-CONTROL.md).
 - **Auto-update from GitHub Releases** — the TV app checks
   [github.com/Hachiiki/d6-smart-remote/releases](https://github.com/Hachiiki/d6-smart-remote/releases)
   once a day, shows an "Update available" card, downloads the new APK and
@@ -81,7 +94,7 @@ auditable surface for what a paired browser may do.
 | `android-tv/` | Kotlin app (minSdk 26, targetSdk 33, foreground service, OkHttp WebSocket client) |
 | `shared/protocol/` | Single source of truth for the wire protocol, used by both web and tests |
 | `scripts/` | `d6-demo-device.js` (mock device, no hardware needed), `setup-android-linux.sh` (CLI toolchain) |
-| `docs/` | Install guide, protocol spec, security notes, deployment guide, known limitations |
+| `docs/` | Install guide, protocol spec, security notes, deployment guide, known limitations, message history, D6 power control |
 | `.github/workflows/` | CI: Android build + tests, web tests, auto-release of version bumps |
 
 ## Quick start (2 minutes, no hardware)
@@ -130,7 +143,7 @@ Full walkthrough: [docs/INSTALL.md](docs/INSTALL.md).
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `web-tests.yml` | push/PR touching `web/**` or `shared/**` | `npm ci`, typecheck, vitest (23 relay/protocol/security tests), `next build` |
+| `web-tests.yml` | push/PR touching `web/**` or `shared/**` | `npm ci`, typecheck, vitest (33 relay/protocol/security tests), `next build` |
 | `android-build.yml` | push/PR touching `android-tv/**` | `./gradlew assembleDebug assembleRelease testDebugUnitTest`, uploads `app-debug.apk` as an artifact |
 | `android-release.yml` | a push to main that bumps `versionName`, or a `v*` tag | builds the **signed** APK and attaches it to a public GitHub Release |
 
@@ -176,13 +189,14 @@ Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
 ## Verification status
 
 - Web dashboard, relay, and protocol: typechecked, production-built, and
-  covered by 23 unit tests (pairing, epochs, rate limits, origin enforcement,
-  multi-remote sessions, notification commands, activity state, protocol
-  fuzzing). The end-to-end
+  covered by 33 unit tests (pairing, epochs, rate limits, origin enforcement,
+  multi-remote sessions, notification commands, message history routing,
+  power-menu routing, activity state, protocol fuzzing). The end-to-end
   flow was exercised against a live relay using the mock device above.
 - Android app: compiles (`assembleDebug` + signed `assembleRelease`) and
   passes its unit tests
-  (protocol, command validator, pairing code, backoff). **It has not yet been
+  (protocol, command validator, pairing code, backoff, message history
+  store). **It has not yet been
   run on physical D6 hardware** — every hardware-dependent behaviour is marked
   "requires verification on a physical D6" in
   [docs/LIMITATIONS.md](docs/LIMITATIONS.md).

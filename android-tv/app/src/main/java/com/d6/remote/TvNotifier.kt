@@ -60,8 +60,13 @@ class TvNotifier(private val context: Context) {
             RemoteAccessibilityService.tryShowOverlayBanner(title, message)
     }
 
-    /** Posts the message or fails honestly with a protocol result code. */
-    fun show(title: String, message: String): CommandResultPayload {
+    /**
+     * Posts the message or fails honestly with a protocol result code.
+     * Returns the delivery outcome (including which path was taken) so the
+     * caller can record it in the message history; throws CommandException
+     * when every path failed.
+     */
+    fun show(title: String, message: String): DeliveryOutcome {
         // Never log message CONTENT — only lengths and the delivery decision.
         OverlayLog.i(
             "Message received (title ${title.length} chars, " +
@@ -76,7 +81,7 @@ class TvNotifier(private val context: Context) {
             postNotification = { postNotification(title, message) },
             log = { text -> OverlayLog.i(text) },
         )
-        return CommandResultPayload(success = true, message = outcome.message)
+        return outcome
     }
 
     /**

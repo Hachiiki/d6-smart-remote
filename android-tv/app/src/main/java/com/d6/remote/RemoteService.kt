@@ -99,6 +99,7 @@ class RemoteService : Service() {
                     val result = commands.execute(
                         action = action,
                         payload = payload,
+                        commandId = commandId,
                         connectionState = connectionStateLabel(),
                         lastCommunicationAt = lastCommunicationAt,
                     )
@@ -122,7 +123,11 @@ class RemoteService : Service() {
         settings = SettingsStore(this)
         secureStore = SecureStore(this)
         screenTracker = ScreenTracker(this, settings, onChanged = { pushStateSoon() })
-        commands = CommandExecutor(this, screenTracker)
+        commands = CommandExecutor(
+            this,
+            screenTracker,
+            MessageHistoryStore(FileHistoryPersistence(this)),
+        )
         relay = RelayClient(settings, secureStore, relayListener)
 
         screenTracker.start()

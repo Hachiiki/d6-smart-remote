@@ -790,3 +790,166 @@ describe('multi-browser remotes (up to 3 paired)', () => {
     expect(closeCode).toBe(1008);
   });
 });
+
+describe('message history and D6 power control', () => {
+  async function pairAndConnect() {
+    const device = await connectDevice();
+    const paired = await pair(device.code);
+    const cookie = paired.cookie!.split(';')[0];
+    const client = await connectClient(cookie);
+    return { device, client };
+  }
+
+  it('routes GET_MESSAGE_HISTORY and returns the stored entries', async () => {
+    const { device, client } = await pairAndConnect();
+    client.ws.send(
+      serializeEnvelope('COMMAND', { action: 'GET_MESSAGE_HISTORY', payload: {} }, 'cmd-hist'),
+    );
+    const command = await device.reader.waitFor('COMMAND');
+    expect(command.id).toBe('cmd-hist');
+    expect(command.payload?.action).toBe('GET_MESSAGE_HISTORY');
+    // No-payload action: the relay must not invent a payload.
+    expect(command.payload?.payload).toBeUndefined();
+
+    const receivedAt = Date.now();
+    device.ws.send(
+      serializeEnvelope(
+        'COMMAND_RESULT',
+        {
+          success: true,
+          message: '2 messages in history',
+          data: {
+            entries: [
+              {
+                id: 'entry-2',
+                title: 'Dinner',
+                message: 'Come eat!',
+                sender: 'Web remote',
+                receivedAt,
+                delivered: true,
+                deliveryMethod: 'accessibility_overlay',
+              },
+              {
+                id: 'entry-1',
+                title: 'Hello',
+                message: 'First message',
+                sender: 'Web remote',
+                receivedAt: receivedAt - 5_000,
+                delivered: false,
+                deliveryMethod: null,
+              },
+            ],
+          },
+        },
+        'cmd-hist',
+      ),
+    );
+    const result = await client.reader.waitFor('COMMAND_RESULT');
+    expect(result.payload?.success).toBe(true);
+    const entries = (result.payload?.data as { entries: unknown[] }).entries;
+    expect(entries).toHaveLength(2);
+    expect((entries[0] as { id: string }).id).toBe('entry-2');
+  });
+
+  it('routes CLEAR_MESSAGE_HISTORY to the device', async () => {
+    const { device, client } = await pairAndConnect();
+    client.ws.send(
+      serializeEnvelope('COMMAND', { action: 'CLEAR_MESSAGE_HISTORY', payload: {} }, 'cmd-clear'),
+    );
+    const command = await device.reader.waitFor('COMMAND');
+    expect(command.payload?.action).toBe('CLEAR_MESSAGE_HISTORY');
+    device.ws.send(
+      serializeEnvelope(
+        'COMMAND_RESULT',
+        { success: true, message: 'Message history cleared' },
+        'cmd-clear',
+      ),
+    );
+    const result = await client.reader.waitFor('COMMAND_RESULT');
+    expect(result.payload?.success).toBe(true);
+  });
+
+  it('rejects a payload on the history actions without touching the device', async () => {
+    const { device, client } = await pairAndConnect();
+    for (const action of ['GET_MESSAGE_HISTORY', 'CLEAR_MESSAGE_HISTORY', 'OPEN_POWER_MENU']) {
+      client.ws.send(
+        serializeEnvelope(
+          'COMMAND',
+          { action, payload: { sneaky: true } },
+          `cmd-bad-${action}`,
+        ),
+      );
+      const result = await client.reader.waitFor('COMMAND_RESULT');
+      expect(result.payload?.success).toBe(false);
+      expect(result.payload?.code).toBe('BAD_PAYLOAD');
+    }
+    await expect(device.reader.waitFor('COMMAND', 500)).rejects.toThrow();
+  });
+
+  it('routes OPEN_POWER_MENU and passes the honest result through', async () => {
+    const { device, client } = await pairAndConnect();
+    client.ws.send(
+      serializeEnvelope('COMMAND', { action: 'OPEN_POWER_MENU', payload: {} }, 'cmd-menu'),
+    );
+    const command = await device.reader.waitFor('COMMAND');
+    expect(command.payload?.action).toBe('OPEN_POWER_MENU');
+    expect(command.payload?.payload).toBeUndefined();
+
+    device.ws.send(
+      serializeEnvelope(
+        'COMMAND_RESULT',
+        {
+          success: true,
+          message: 'Power menu opened on the D6 — choose an option on the TV screen',
+        },
+        'cmd-menu',
+      ),
+    );
+    const result = await client.reader.waitFor('COMMAND_RESULT');
+    expect(result.payload?.success).toBe(true);
+
+    // A firmware that refuses the global action must reach the browser as a
+    // failure — never a faked success.
+    client.ws.send(
+      serializeEnvelope('COMMAND', { action: 'OPEN_POWER_MENU', payload: {} }, 'cmd-menu-2'),
+    );
+    await device.reader.waitFor('COMMAND');
+    device.ws.send(
+      serializeEnvelope(
+        'COMMAND_RESULT',
+        {
+          success: false,
+          message: 'This firmware did not accept the power-menu action',
+          code: 'POWER_MENU_UNSUPPORTED',
+        },
+        'cmd-menu-2',
+      ),
+    );
+    const failure = await client.reader.waitFor('COMMAND_RESULT');
+    expect(failure.payload?.success).toBe(false);
+    expect(failure.payload?.code).toBe('POWER_MENU_UNSUPPORTED');
+  });
+
+  it('still fails SLEEP and POWER_OFF with the documented system-only codes', async () => {
+    const { device, client } = await pairAndConnect();
+    for (const [action, code] of [
+      ['SLEEP', 'SLEEP_REQUIRES_SYSTEM'],
+      ['POWER_OFF', 'POWER_OFF_REQUIRES_SYSTEM'],
+    ] as const) {
+      client.ws.send(
+        serializeEnvelope('COMMAND', { action, payload: {} }, `cmd-${action}`),
+      );
+      await device.reader.waitFor('COMMAND');
+      device.ws.send(
+        serializeEnvelope(
+          'COMMAND_RESULT',
+          { success: false, message: 'Requires system permission', code },
+          `cmd-${action}`,
+        ),
+      );
+      const result = await client.reader.waitFor('COMMAND_RESULT');
+      expect(result.payload?.success).toBe(false);
+      expect(result.payload?.code).toBe(code);
+    }
+  });
+});

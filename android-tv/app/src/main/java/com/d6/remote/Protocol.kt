@@ -136,6 +136,26 @@ data class CommandResultPayload(
     val data: JsonObject? = null,
 )
 
+/**
+ * One stored message-history entry. Mirrors MessageHistoryEntry in
+ * shared/protocol — new entries are recorded on the device when a
+ * SHOW_NOTIFICATION command arrives, and the web remote reads them back
+ * with GET_MESSAGE_HISTORY.
+ */
+data class MessageHistoryEntry(
+    val id: String,
+    val title: String,
+    val message: String,
+    val sender: String? = null,
+    val receivedAt: Long,
+    val delivered: Boolean,
+    val deliveryMethod: String? = null,
+)
+
+data class MessageHistoryData(
+    val entries: List<MessageHistoryEntry>,
+)
+
 data class ErrorPayload(
     val code: String,
     val message: String,
@@ -167,6 +187,9 @@ object Actions {
     const val SLEEP = "SLEEP"
     const val POWER_OFF = "POWER_OFF"
     const val SHOW_NOTIFICATION = "SHOW_NOTIFICATION"
+    const val OPEN_POWER_MENU = "OPEN_POWER_MENU"
+    const val GET_MESSAGE_HISTORY = "GET_MESSAGE_HISTORY"
+    const val CLEAR_MESSAGE_HISTORY = "CLEAR_MESSAGE_HISTORY"
 
     val ALL: Set<String> = setOf(
         VOLUME_UP,
@@ -189,6 +212,9 @@ object Actions {
         SLEEP,
         POWER_OFF,
         SHOW_NOTIFICATION,
+        OPEN_POWER_MENU,
+        GET_MESSAGE_HISTORY,
+        CLEAR_MESSAGE_HISTORY,
     )
 }
 

@@ -240,6 +240,22 @@ export interface TokenClaims {
   exp: number;
 }
 
+export class ProtocolError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'ProtocolError';
+    this.code = code;
+  }
+}
+
+const ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
+const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const PACKAGE_PATTERN = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
+const ACTION_SET = new Set<string>(ACTIONS);
+const MESSAGE_TYPE_SET = new Set<string>(MESSAGE_TYPES);
+
 const NO_PAYLOAD_ACTIONS = new Set<string>([
   'VOLUME_UP',
   'VOLUME_DOWN',
@@ -284,22 +300,6 @@ export interface MessageHistoryEntry {
    */
   deliveryMethod: string | null;
 }
-
-export class ProtocolError extends Error {
-  readonly code: string;
-
-  constructor(code: string, message: string) {
-    super(message);
-    this.name = 'ProtocolError';
-    this.code = code;
-  }
-}
-
-const ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
-const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
-const PACKAGE_PATTERN = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
-const ACTION_SET = new Set<string>(ACTIONS);
-const MESSAGE_TYPE_SET = new Set<string>(MESSAGE_TYPES);
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
