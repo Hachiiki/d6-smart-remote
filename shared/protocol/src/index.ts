@@ -40,6 +40,9 @@ export const ACTIONS = [
   'SLEEP',
   'POWER_OFF',
   'SHOW_NOTIFICATION',
+  'OPEN_POWER_MENU',
+  'GET_MESSAGE_HISTORY',
+  'CLEAR_MESSAGE_HISTORY',
 ] as const;
 
 export type ActionType = (typeof ACTIONS)[number];
@@ -237,22 +240,6 @@ export interface TokenClaims {
   exp: number;
 }
 
-export class ProtocolError extends Error {
-  readonly code: string;
-
-  constructor(code: string, message: string) {
-    super(message);
-    this.name = 'ProtocolError';
-    this.code = code;
-  }
-}
-
-const ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
-const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
-const PACKAGE_PATTERN = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
-const ACTION_SET = new Set<string>(ACTIONS);
-const MESSAGE_TYPE_SET = new Set<string>(MESSAGE_TYPES);
-
 const NO_PAYLOAD_ACTIONS = new Set<string>([
   'VOLUME_UP',
   'VOLUME_DOWN',
@@ -271,7 +258,48 @@ const NO_PAYLOAD_ACTIONS = new Set<string>([
   'WAKE',
   'SLEEP',
   'POWER_OFF',
+  'OPEN_POWER_MENU',
+  'GET_MESSAGE_HISTORY',
+  'CLEAR_MESSAGE_HISTORY',
 ]);
+
+/** How many message-history entries the device keeps (ring buffer). */
+export const MESSAGE_HISTORY_LIMIT = 200;
+
+/** Wire format of one stored message-history entry (newest first). */
+export interface MessageHistoryEntry {
+  /** Unique id generated on the device when the message was received. */
+  id: string;
+  title: string;
+  message: string;
+  /** Who sent it, when known. Today always 'Web remote' (a paired browser). */
+  sender: string | null;
+  /** Epoch ms when the D6 received the message. */
+  receivedAt: number;
+  /** Whether the SHOW_NOTIFICATION command succeeded on the device. */
+  delivered: boolean;
+  /**
+   * How the message reached the viewer: 'app_overlay',
+   * 'accessibility_overlay' or 'notification'. Null when delivery failed.
+   */
+  deliveryMethod: string | null;
+}
+
+export class ProtocolError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'ProtocolError';
+    this.code = code;
+  }
+}
+
+const ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
+const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const PACKAGE_PATTERN = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
+const ACTION_SET = new Set<string>(ACTIONS);
+const MESSAGE_TYPE_SET = new Set<string>(MESSAGE_TYPES);
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
